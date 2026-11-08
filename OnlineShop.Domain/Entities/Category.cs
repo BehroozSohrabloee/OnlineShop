@@ -24,9 +24,7 @@ public class Category
 
     public Category? ParentCategory { get; set; }
 
-    public ICollection<Category> Children { get; set; }
-        = new List<Category>();
+    public ICollection<Category> Children { get; set; } = new List<Category>();
 
-    public ICollection<Product> Products { get; set; }
-        = new List<Product>();
+    public ICollection<Product> Products { get; set; } = new List<Product>();
 }

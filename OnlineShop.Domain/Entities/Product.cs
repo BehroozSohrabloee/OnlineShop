@@ -26,12 +26,9 @@ public class Product
 
     public Category Category { get; set; } = null!;
 
-    public ICollection<ProductVariant> Variants { get; set; }
-        = new List<ProductVariant>();
+    public ICollection<ProductVariant> Variants { get; set; } = new List<ProductVariant>();
 
-    public ICollection<ProductImage> Images { get; set; }
-        = new List<ProductImage>();
+    public ICollection<ProductImage> Images { get; set; } = new List<ProductImage>();
 
-    public ICollection<ProductAttributeValue> AttributeValues { get; set; }
-        = new List<ProductAttributeValue>();
+    public ICollection<ProductAttributeValue> AttributeValues { get; set; } = new List<ProductAttributeValue>();
 }
