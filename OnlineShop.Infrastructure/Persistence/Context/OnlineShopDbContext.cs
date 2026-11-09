@@ -1,21 +1,18 @@
-﻿
-using Microsoft.EntityFrameworkCore;
+﻿using Microsoft.EntityFrameworkCore;
+using OnlineShop.Application.Common.Interfaces;
 using OnlineShop.Domain.Entities;
-using System.Reflection.Emit;
 
 namespace OnlineShop.Infrastructure.Persistence.Context;
 
-public class OnlineShopDbContext : DbContext
+public class OnlineShopDbContext : DbContext, IApplicationDbContext
 {
-    public OnlineShopDbContext(
-        DbContextOptions<OnlineShopDbContext> options) : base(options)
+    public OnlineShopDbContext(DbContextOptions<OnlineShopDbContext> options) : base(options)
     {
     }
 
     public DbSet<Category> Categories => Set<Category>();
 
     public DbSet<Product> Products => Set<Product>();
-
     public DbSet<ProductVariant> ProductVariants => Set<ProductVariant>();
 
     public DbSet<ProductImage> ProductImages => Set<ProductImage>();
