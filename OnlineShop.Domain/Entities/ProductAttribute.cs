@@ -18,6 +18,9 @@ public class ProductAttribute
 
     // Navigation Properties
 
-    public ICollection<ProductAttributeValue> Values { get; set; }
-        = new List<ProductAttributeValue>();
+    public ICollection<ProductAttributeValue> Values { get; set; } = new List<ProductAttributeValue>();
+
+    public ICollection<ProductAttributeOption> Options { get; set; } = new List<ProductAttributeOption>();
+
+    public ICollection<ProductVariantAttributeValue> VariantValues { get; set; } = new List<ProductVariantAttributeValue>();
 }

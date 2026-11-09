@@ -1,4 +1,5 @@
-﻿namespace OnlineShop.Domain.Entities;
+﻿
+namespace OnlineShop.Domain.Entities;
 
 public class ProductAttributeValue
 {
@@ -6,17 +7,17 @@ public class ProductAttributeValue
 
     public Guid ProductId { get; set; }
 
-    public Guid? ProductVariantId { get; set; }
-
     public Guid ProductAttributeId { get; set; }
 
-    public string Value { get; set; } = null!;
+    public Guid? ProductAttributeOptionId { get; set; }
+
+    public string? CustomValue { get; set; }
 
     // Navigation Properties
 
     public Product Product { get; set; } = null!;
 
-    public ProductVariant? ProductVariant { get; set; }
-
     public ProductAttribute ProductAttribute { get; set; } = null!;
+
+    public ProductAttributeOption? ProductAttributeOption { get; set; }
 }

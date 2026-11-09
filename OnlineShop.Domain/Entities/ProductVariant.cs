@@ -1,4 +1,5 @@
-﻿namespace OnlineShop.Domain.Entities;
+﻿
+namespace OnlineShop.Domain.Entities;
 
 public class ProductVariant
 {
@@ -26,9 +27,9 @@ public class ProductVariant
 
     public Product Product { get; set; } = null!;
 
-    public ICollection<ProductAttributeValue> AttributeValues { get; set; }
-        = new List<ProductAttributeValue>();
+    public ICollection<ProductVariantAttributeValue> AttributeValues
+    { get; set; } = new List<ProductVariantAttributeValue>();
 
-    public ICollection<ProductImage> Images { get; set; }
-        = new List<ProductImage>();
+    public ICollection<ProductImage> Images
+    { get; set; } = new List<ProductImage>();
 }
