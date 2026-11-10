@@ -18,51 +18,34 @@ public sealed class CreateCategoryHandler
         _validator = validator;
     }
 
-    public async Task<Result<Guid>> Handle(
-        CreateCategoryCommand command,
-        CancellationToken cancellationToken = default)
+    public async Task<Result<Guid>> Handle(CreateCategoryCommand command, CancellationToken cancellationToken = default)
     {
         // 1. Validate request
-        var validationResult = await _validator.ValidateAsync(
-            command,
-            cancellationToken);
+        var validationResult = await _validator.ValidateAsync(command, cancellationToken);
 
         if (!validationResult.IsValid)
         {
-            var message = string.Join(
-                "; ",
-                validationResult.Errors.Select(x => x.ErrorMessage));
+            var message = string.Join("; ", validationResult.Errors.Select(x => x.ErrorMessage));
 
-            return Result<Guid>.Failure(
-                new Error("Category.Validation", message));
+            return Result<Guid>.Failure(new Error("Category.Validation", message));
         }
 
         // 2. Check duplicate slug
-        var slugExists = await _context.Categories.AnyAsync(
-            x => x.Slug == command.Slug,
-            cancellationToken);
+        var slugExists = await _context.Categories.AnyAsync(x => x.Slug == command.Slug, cancellationToken);
 
         if (slugExists)
         {
-            return Result<Guid>.Failure(
-                new Error(
-                    "Category.DuplicateSlug",
-                    "A category with this slug already exists."));
+            return Result<Guid>.Failure(new Error("Category.DuplicateSlug", "A category with this slug already exists."));
         }
 
         // 3. Check parent category
         if (command.ParentCategoryId.HasValue)
         {
-            var parentExists = await _context.Categories.AnyAsync(
-                x => x.Id == command.ParentCategoryId.Value,
-                cancellationToken);
+            var parentExists = await _context.Categories.AnyAsync(x => x.Id == command.ParentCategoryId.Value, cancellationToken);
 
             if (!parentExists)
             {
-                return Result<Guid>.Failure(
-                    new Error(
-                        "Category.ParentNotFound",
-                        "Parent category was not found."));
+                return Result<Guid>.Failure(new Error("Category.ParentNotFound", "Parent category was not found."));
             }
         }
 
@@ -78,9 +61,7 @@ public sealed class CreateCategoryHandler
         };
 
         // 5. Save
-        await _context.Categories.AddAsync(
-            category,
-            cancellationToken);
+        await _context.Categories.AddAsync(category, cancellationToken);
 
         await _context.SaveChangesAsync(cancellationToken);
 
