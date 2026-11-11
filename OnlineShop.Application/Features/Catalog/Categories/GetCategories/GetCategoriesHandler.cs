@@ -1,10 +1,11 @@
-﻿using Microsoft.EntityFrameworkCore;
+﻿using MediatR;
+using Microsoft.EntityFrameworkCore;
 using OnlineShop.Application.Common.Interfaces;
 using OnlineShop.Application.Features.Catalog.Categories.Common;
 
 namespace OnlineShop.Application.Features.Catalog.Categories.GetCategories;
 
-public sealed class GetCategoriesHandler
+public sealed class GetCategoriesHandler : IRequestHandler<GetCategoriesQuery, IReadOnlyList<CategoryDto>>
 {
     private readonly IApplicationDbContext _context;
 

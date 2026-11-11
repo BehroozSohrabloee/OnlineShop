@@ -1,3 +1,11 @@
-﻿namespace OnlineShop.Application.Features.Catalog.Categories.CreateCategory;
+﻿using MediatR;
+using OnlineShop.Application.Common.Results;
 
-public sealed record CreateCategoryCommand(string Name, string Slug, string? Description, Guid? ParentCategoryId);
+namespace OnlineShop.Application.Features.Catalog.Categories.CreateCategory;
+
+public sealed record CreateCategoryCommand(
+    string Name,
+    string Slug,
+    string? Description,
+    Guid? ParentCategoryId
+) : IRequest<Result<Guid>>;

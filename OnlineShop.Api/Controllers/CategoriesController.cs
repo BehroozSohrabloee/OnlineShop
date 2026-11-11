@@ -1,9 +1,11 @@
-﻿using Microsoft.AspNetCore.Mvc;
+﻿
+using MediatR;
+using Microsoft.AspNetCore.Mvc;
 using OnlineShop.Application.Features.Catalog.Categories.CreateCategory;
-using OnlineShop.Application.Features.Catalog.Categories.DeleteCategory;
 using OnlineShop.Application.Features.Catalog.Categories.GetCategories;
 using OnlineShop.Application.Features.Catalog.Categories.GetCategoryById;
 using OnlineShop.Application.Features.Catalog.Categories.UpdateCategory;
+using OnlineShop.Application.Features.Catalog.Categories.DeleteCategory;
 
 namespace OnlineShop.Api.Controllers;
 
@@ -11,34 +13,41 @@ namespace OnlineShop.Api.Controllers;
 [Route("api/[controller]")]
 public class CategoriesController : ControllerBase
 {
-    private readonly CreateCategoryHandler _createHandler;
-    private readonly GetCategoriesHandler _getHandler;
-    private readonly GetCategoryByIdHandler _getByIdHandler;
-    private readonly UpdateCategoryHandler _updateHandler;
-    private readonly DeleteCategoryHandler _deleteHandler;
+    private readonly ISender _sender;
 
-    public CategoriesController(CreateCategoryHandler createHandler, GetCategoriesHandler getHandler, GetCategoryByIdHandler getByIdHandler, UpdateCategoryHandler updateHandler, DeleteCategoryHandler deleteHandler)
+    public CategoriesController(ISender sender)
     {
-        _createHandler = createHandler;
-        _getHandler = getHandler;
-        _getByIdHandler = getByIdHandler;
-        _updateHandler = updateHandler; _deleteHandler = deleteHandler;
+        _sender = sender;
     }
 
     [HttpPost]
     public async Task<IActionResult> Create(CreateCategoryCommand command, CancellationToken cancellationToken)
     {
-        var result = await _createHandler.Handle(command, cancellationToken);
+        var result = await _sender.Send(command, cancellationToken);
 
         if (result.IsFailure)
         {
             return result.Error.Code switch
             {
-                "Category.DuplicateSlug" => Conflict(new { result.Error.Code, result.Error.Description }),
+                "Category.DuplicateSlug" =>
+                    Conflict(new
+                    {
+                        result.Error.Code,
+                        result.Error.Description
+                    }),
 
-                "Category.ParentNotFound" => NotFound(new { result.Error.Code, result.Error.Description }),
+                "Category.ParentNotFound" =>
+                    NotFound(new
+                    {
+                        result.Error.Code,
+                        result.Error.Description
+                    }),
 
-                _ => BadRequest(new { result.Error.Code, result.Error.Description })
+                _ => BadRequest(new
+                {
+                    result.Error.Code,
+                    result.Error.Description
+                })
             };
         }
 
@@ -51,15 +60,14 @@ public class CategoriesController : ControllerBase
     [HttpGet]
     public async Task<IActionResult> GetAll([FromQuery] GetCategoriesQuery query, CancellationToken cancellationToken)
     {
-        var categories = await _getHandler.Handle(query, cancellationToken);
-
+        var categories = await _sender.Send(query, cancellationToken);
         return Ok(categories);
     }
 
     [HttpGet("{id:guid}")]
     public async Task<IActionResult> GetById(Guid id, CancellationToken cancellationToken)
     {
-        var result = await _getByIdHandler.Handle(new GetCategoryByIdQuery(id), cancellationToken);
+        var result = await _sender.Send(new GetCategoryByIdQuery(id), cancellationToken);
 
         if (result.IsFailure)
         {
@@ -85,18 +93,38 @@ public class CategoriesController : ControllerBase
             });
         }
 
-        var result = await _updateHandler.Handle(command, cancellationToken);
+        var result = await _sender.Send(command, cancellationToken);
+
         if (result.IsFailure)
         {
             return result.Error.Code switch
             {
-                "Category.NotFound" => NotFound(new { result.Error.Code, result.Error.Description }),
+                "Category.NotFound" =>
+                    NotFound(new
+                    {
+                        result.Error.Code,
+                        result.Error.Description
+                    }),
 
-                "Category.DuplicateSlug" => Conflict(new { result.Error.Code, result.Error.Description }),
+                "Category.DuplicateSlug" =>
+                    Conflict(new
+                    {
+                        result.Error.Code,
+                        result.Error.Description
+                    }),
 
-                "Category.ParentNotFound" => NotFound(new { result.Error.Code, result.Error.Description }),
+                "Category.ParentNotFound" =>
+                    NotFound(new
+                    {
+                        result.Error.Code,
+                        result.Error.Description
+                    }),
 
-                _ => BadRequest(new { result.Error.Code, result.Error.Description })
+                _ => BadRequest(new
+                {
+                    result.Error.Code,
+                    result.Error.Description
+                })
             };
         }
 
@@ -106,9 +134,7 @@ public class CategoriesController : ControllerBase
     [HttpDelete("{id:guid}")]
     public async Task<IActionResult> Delete(Guid id, CancellationToken cancellationToken)
     {
-        var result = await _deleteHandler.Handle(
-            new DeleteCategoryCommand(id),
-            cancellationToken);
+        var result = await _sender.Send(new DeleteCategoryCommand(id), cancellationToken);
 
         if (result.IsFailure)
         {
@@ -128,12 +154,11 @@ public class CategoriesController : ControllerBase
                         result.Error.Description
                     }),
 
-                _ =>
-                    BadRequest(new
-                    {
-                        result.Error.Code,
-                        result.Error.Description
-                    })
+                _ => BadRequest(new
+                {
+                    result.Error.Code,
+                    result.Error.Description
+                })
             };
         }
 

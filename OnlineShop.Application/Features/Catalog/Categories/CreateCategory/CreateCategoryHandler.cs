@@ -4,31 +4,32 @@ using OnlineShop.Application.Common.Errors;
 using OnlineShop.Application.Common.Interfaces;
 using OnlineShop.Application.Common.Results;
 using OnlineShop.Domain.Entities;
+using MediatR;
 
 namespace OnlineShop.Application.Features.Catalog.Categories.CreateCategory;
 
-public sealed class CreateCategoryHandler
+public sealed class CreateCategoryHandler : IRequestHandler<CreateCategoryCommand, Result<Guid>>
 {
     private readonly IApplicationDbContext _context;
-    private readonly IValidator<CreateCategoryCommand> _validator;
+    //private readonly IValidator<CreateCategoryCommand> _validator;
 
     public CreateCategoryHandler(IApplicationDbContext context, IValidator<CreateCategoryCommand> validator)
     {
         _context = context;
-        _validator = validator;
+      //  _validator = validator;
     }
 
     public async Task<Result<Guid>> Handle(CreateCategoryCommand command, CancellationToken cancellationToken = default)
     {
         // 1. Validate request
-        var validationResult = await _validator.ValidateAsync(command, cancellationToken);
+      //  var validationResult = await _validator.ValidateAsync(command, cancellationToken);
 
-        if (!validationResult.IsValid)
-        {
-            var message = string.Join("; ", validationResult.Errors.Select(x => x.ErrorMessage));
+        //if (!validationResult.IsValid)
+        //{
+        //    var message = string.Join("; ", validationResult.Errors.Select(x => x.ErrorMessage));
 
-            return Result<Guid>.Failure(new Error("Category.Validation", message));
-        }
+        //    return Result<Guid>.Failure(new Error("Category.Validation", message));
+        //}
 
         // 2. Check duplicate slug
         var slugExists = await _context.Categories.AnyAsync(x => x.Slug == command.Slug, cancellationToken);

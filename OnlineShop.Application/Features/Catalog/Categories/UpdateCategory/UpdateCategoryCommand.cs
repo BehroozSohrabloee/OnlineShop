@@ -1,4 +1,7 @@
-﻿namespace OnlineShop.Application.Features.Catalog.Categories.UpdateCategory;
+﻿using MediatR;
+using OnlineShop.Application.Common.Results;
+
+namespace OnlineShop.Application.Features.Catalog.Categories.UpdateCategory;
 
 public sealed record UpdateCategoryCommand(
     Guid Id,
@@ -6,4 +9,4 @@ public sealed record UpdateCategoryCommand(
     string Slug,
     string? Description,
     Guid? ParentCategoryId,
-    bool IsActive);
+    bool IsActive) : IRequest<Result>;

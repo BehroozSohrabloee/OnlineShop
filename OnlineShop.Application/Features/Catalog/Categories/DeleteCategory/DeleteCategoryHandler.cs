@@ -1,11 +1,12 @@
-﻿using Microsoft.EntityFrameworkCore;
+﻿using MediatR;
+using Microsoft.EntityFrameworkCore;
 using OnlineShop.Application.Common.Errors;
 using OnlineShop.Application.Common.Interfaces;
 using OnlineShop.Application.Common.Results;
 
 namespace OnlineShop.Application.Features.Catalog.Categories.DeleteCategory;
 
-public sealed class DeleteCategoryHandler
+public sealed class DeleteCategoryHandler : IRequestHandler<DeleteCategoryCommand, Result>
 {
     private readonly IApplicationDbContext _context;
 
@@ -21,8 +22,7 @@ public sealed class DeleteCategoryHandler
             return Result.Failure(new Error("Category.InvalidId", "Category ID is invalid."));
         }
 
-        var category = await _context.Categories
-            .FirstOrDefaultAsync(x => x.Id == command.Id, cancellationToken);
+        var category = await _context.Categories.FirstOrDefaultAsync(x => x.Id == command.Id, cancellationToken);
 
         if (category is null)
         {

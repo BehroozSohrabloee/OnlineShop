@@ -1,4 +1,5 @@
 ﻿using FluentValidation;
+using MediatR;
 using Microsoft.EntityFrameworkCore;
 using OnlineShop.Application.Common.Errors;
 using OnlineShop.Application.Common.Interfaces;
@@ -6,27 +7,27 @@ using OnlineShop.Application.Common.Results;
 
 namespace OnlineShop.Application.Features.Catalog.Categories.UpdateCategory;
 
-public sealed class UpdateCategoryHandler
+public sealed class UpdateCategoryHandler : IRequestHandler<UpdateCategoryCommand, Result>
 {
     private readonly IApplicationDbContext _context;
-    private readonly IValidator<UpdateCategoryCommand> _validator;
+   // private readonly IValidator<UpdateCategoryCommand> _validator;
 
     public UpdateCategoryHandler(IApplicationDbContext context, IValidator<UpdateCategoryCommand> validator)
     {
         _context = context;
-        _validator = validator;
+       // _validator = validator;
     }
 
     public async Task<Result> Handle(UpdateCategoryCommand command, CancellationToken cancellationToken = default)
     {
-        var validation = await _validator.ValidateAsync(command, cancellationToken);
+        //var validation = await _validator.ValidateAsync(command, cancellationToken);
 
-        if (!validation.IsValid)
-        {
-            var message = string.Join("; ", validation.Errors.Select(x => x.ErrorMessage));
+        //if (!validation.IsValid)
+        //{
+        //    var message = string.Join("; ", validation.Errors.Select(x => x.ErrorMessage));
 
-            return Result.Failure(new Error("Category.Validation", message));
-        }
+        //    return Result.Failure(new Error("Category.Validation", message));
+        //}
 
         var category = await _context.Categories
             .FirstOrDefaultAsync(x => x.Id == command.Id, cancellationToken);

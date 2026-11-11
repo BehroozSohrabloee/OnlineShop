@@ -1,25 +1,28 @@
 ﻿using FluentValidation;
+using MediatR;
 using Microsoft.Extensions.DependencyInjection;
-using OnlineShop.Application.Features.Catalog.Categories.CreateCategory;
-using OnlineShop.Application.Features.Catalog.Categories.DeleteCategory;
-using OnlineShop.Application.Features.Catalog.Categories.GetCategories;
-using OnlineShop.Application.Features.Catalog.Categories.GetCategoryById;
-using OnlineShop.Application.Features.Catalog.Categories.UpdateCategory;
+using OnlineShop.Application.Common.Behaviors;
+using System.Reflection;
 
 namespace OnlineShop.Application;
 
 public static class DependencyInjection
 {
-    public static IServiceCollection AddApplication(this IServiceCollection services)
+    public static IServiceCollection AddApplication(
+        this IServiceCollection services)
     {
-        services.AddValidatorsFromAssembly(typeof(DependencyInjection).Assembly);
+        var assembly = Assembly.GetExecutingAssembly();
 
-        services.AddScoped<CreateCategoryHandler>();
-        services.AddScoped<CreateCategoryHandler>();
-        services.AddScoped<GetCategoriesHandler>();
-        services.AddScoped<GetCategoryByIdHandler>();
-        services.AddScoped<UpdateCategoryHandler>();
-        services.AddScoped<DeleteCategoryHandler>();
+        // Register MediatR and all handlers
+        services.AddMediatR(configuration =>
+        {
+            configuration.RegisterServicesFromAssembly(assembly);
+            configuration.AddOpenBehavior(typeof(ValidationBehavior<,>));
+        });
+
+        // Register FluentValidation validators
+        services.AddValidatorsFromAssembly(assembly);
+
         return services;
     }
 }

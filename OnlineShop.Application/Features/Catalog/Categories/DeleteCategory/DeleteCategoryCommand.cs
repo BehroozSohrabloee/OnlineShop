@@ -1,3 +1,7 @@
-﻿namespace OnlineShop.Application.Features.Catalog.Categories.DeleteCategory;
+﻿using MediatR;
+using OnlineShop.Application.Common.Results;
 
-public sealed record DeleteCategoryCommand(Guid Id);
+namespace OnlineShop.Application.Features.Catalog.Categories.DeleteCategory;
+
+public sealed record DeleteCategoryCommand(Guid Id)
+    : IRequest<Result>;
