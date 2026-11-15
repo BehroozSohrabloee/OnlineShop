@@ -6,6 +6,7 @@ using OnlineShop.Application.Features.Catalog.Products.DeleteProduct;
 using OnlineShop.Application.Features.Catalog.Products.GetProductById;
 using OnlineShop.Application.Features.Catalog.Products.GetProducts;
 using OnlineShop.Application.Features.Catalog.Products.UpdateProduct;
+using OnlineShop.Application.Features.Catalog.Products.Variants.AdjustProductVariantStock;
 using OnlineShop.Application.Features.Catalog.Products.Variants.CreateProductVariant;
 using OnlineShop.Application.Features.Catalog.Products.Variants.UpdateProductVariant;
 
@@ -286,4 +287,40 @@ public class ProductsController : ControllerBase
             Message = "Product variant updated successfully."
         });
     }
+
+    [HttpPatch("{productId:guid}/Variants/{variantId:guid}/stock")]
+    public async Task<IActionResult> AdjustProductVariantStock(Guid productId, Guid variantId, [FromBody] AdjustProductVariantStockCommand command, CancellationToken cancellationToken)
+    {
+        var result = await _sender.Send(
+            command with
+            {
+                ProductId = productId,
+                VariantId = variantId
+            },
+            cancellationToken);
+
+        if (result.IsFailure)
+        {
+            return result.Error.Code switch
+            {
+                "ProductVariant.NotFound" =>
+                    NotFound(result.Error),
+
+                "ProductVariant.InsufficientStock" =>
+                    Conflict(result.Error),
+
+                "ProductVariant.StockOverflow" =>
+                    Conflict(result.Error),
+
+                _ => BadRequest(result.Error)
+            };
+        }
+
+        return Ok(new
+        {
+            VariantId = variantId,
+            StockQuantity = result.Value
+        });
+    }
+
 }
