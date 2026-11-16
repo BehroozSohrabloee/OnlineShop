@@ -16,9 +16,7 @@ public sealed class AdjustProductVariantStockHandler
         _context = context;
     }
 
-    public async Task<Result<int>> Handle(
-        AdjustProductVariantStockCommand request,
-        CancellationToken cancellationToken)
+    public async Task<Result<int>> Handle(        AdjustProductVariantStockCommand request,        CancellationToken cancellationToken)
     {
         var variant = await _context.ProductVariants
             .FirstOrDefaultAsync(

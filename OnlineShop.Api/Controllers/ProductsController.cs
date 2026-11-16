@@ -5,9 +5,14 @@ using OnlineShop.Application.Features.Catalog.Products.CreateProduct;
 using OnlineShop.Application.Features.Catalog.Products.DeleteProduct;
 using OnlineShop.Application.Features.Catalog.Products.GetProductById;
 using OnlineShop.Application.Features.Catalog.Products.GetProducts;
+using OnlineShop.Application.Features.Catalog.Products.Images.DeleteProductImage;
+using OnlineShop.Application.Features.Catalog.Products.Images.GetProductImages;
+using OnlineShop.Application.Features.Catalog.Products.Images.UpdateProductImage;
 using OnlineShop.Application.Features.Catalog.Products.UpdateProduct;
 using OnlineShop.Application.Features.Catalog.Products.Variants.AdjustProductVariantStock;
 using OnlineShop.Application.Features.Catalog.Products.Variants.CreateProductVariant;
+using OnlineShop.Application.Features.Catalog.Products.Variants.DeleteProductVariant;
+using OnlineShop.Application.Features.Catalog.Products.Variants.SetDefaultProductVariant;
 using OnlineShop.Application.Features.Catalog.Products.Variants.UpdateProductVariant;
 
 namespace OnlineShop.Api.Controllers;
@@ -321,6 +326,133 @@ public class ProductsController : ControllerBase
             VariantId = variantId,
             StockQuantity = result.Value
         });
+    }
+
+    [HttpPut("{productId:guid}/Variants/{variantId:guid}/SetDefault")]
+    public async Task<IActionResult> SetDefaultProductVariant(Guid productId, Guid variantId, CancellationToken cancellationToken)
+    {
+        var command = new SetDefaultProductVariantCommand(
+            productId,
+            variantId);
+
+        var result = await _sender.Send(command, cancellationToken);
+
+        if (result.IsFailure)
+        {
+            if (result.Error.Code == "Product.NotFound" ||
+                result.Error.Code == "ProductVariant.NotFound")
+            {
+                return NotFound(result.Error);
+            }
+
+            return BadRequest(result.Error);
+        }
+
+        return Ok(new
+        {
+            Id = result.Value,
+            Message = "Default variant updated successfully."
+        });
+    }
+
+    [HttpDelete("{productId:guid}/Variants/{variantId:guid}")]
+    public async Task<IActionResult> DeleteProductVariant(Guid productId, Guid variantId, CancellationToken cancellationToken)
+    {
+        var command = new DeleteProductVariantCommand(productId, variantId);
+
+        var result = await _sender.Send(command, cancellationToken);
+
+        if (result.IsFailure)
+        {
+            if (result.Error.Code == "Product.NotFound" || result.Error.Code == "ProductVariant.NotFound")
+            {
+                return NotFound(result.Error);
+            }
+
+            if (result.Error.Code == "ProductVariant.CannotDeleteLastVariant")
+            {
+                return Conflict(result.Error);
+            }
+
+            return BadRequest(result.Error);
+        }
+
+        return Ok(new
+        {
+            Id = result.Value,
+            Message = "Product variant deleted successfully."
+        });
+    }
+
+    [HttpPut("{productId:guid}/Images/{imageId:guid}")]
+    public async Task<IActionResult> UpdateProductImage(Guid productId, Guid imageId, UpdateProductImageCommand command, CancellationToken cancellationToken)
+    {
+        command = command with
+        {
+            ProductId = productId,
+            ImageId = imageId
+        };
+
+        var result = await _sender.Send(command, cancellationToken);
+
+        if (result.IsFailure)
+        {
+            if (result.Error.Code == "ProductImage.NotFound")
+                return NotFound(result.Error);
+
+            return BadRequest(result.Error);
+        }
+
+        return Ok(new
+        {
+            Id = result.Value,
+            Message = "Product image updated successfully."
+        });
+    }
+
+    [HttpDelete("{productId:guid}/Images/{imageId:guid}")]
+    public async Task<IActionResult> DeleteProductImage(Guid productId, Guid imageId, CancellationToken cancellationToken)
+    {
+        var command = new DeleteProductImageCommand(
+            productId,
+            imageId);
+
+        var result = await _sender.Send(command, cancellationToken);
+
+        if (result.IsFailure)
+        {
+            if (result.Error.Code == "ProductImage.NotFound")
+                return NotFound(result.Error);
+
+            return BadRequest(result.Error);
+        }
+
+        return Ok(new
+        {
+            Id = result.Value,
+            Message = "Product image deleted successfully."
+        });
+    }
+
+    [HttpGet("{productId:guid}/Images")]
+    public async Task<IActionResult> GetProductImages(Guid productId, [FromQuery] Guid? productVariantId, CancellationToken cancellationToken)
+    {
+        var query = new GetProductImagesQuery(productId, productVariantId);
+
+        var result = await _sender.Send(query, cancellationToken);
+
+        if (result.IsFailure)
+        {
+            if (result.Error.Code == "Product.NotFound" ||
+                result.Error.Code == "ProductVariant.NotFound")
+            {
+                return NotFound(result.Error);
+            }
+
+            return BadRequest(result.Error);
+        }
+
+        return Ok(result.Value);
     }
 
 }

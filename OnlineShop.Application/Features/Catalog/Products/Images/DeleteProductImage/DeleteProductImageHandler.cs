@@ -1,0 +1,39 @@
+﻿using MediatR;
+using Microsoft.EntityFrameworkCore;
+using OnlineShop.Application.Common.Interfaces;
+using OnlineShop.Application.Common.Errors;
+using OnlineShop.Application.Common.Results;
+
+namespace OnlineShop.Application.Features.Catalog.Products.Images.DeleteProductImage;
+
+public sealed class DeleteProductImageHandler : IRequestHandler<DeleteProductImageCommand, Result<Guid>>
+{
+    private readonly IApplicationDbContext _context;
+
+    public DeleteProductImageHandler(IApplicationDbContext context)
+    {
+        _context = context;
+    }
+
+    public async Task<Result<Guid>> Handle(DeleteProductImageCommand request, CancellationToken cancellationToken)
+    {
+        var image = await _context.ProductImages
+            .FirstOrDefaultAsync(
+                x => x.Id == request.ImageId &&
+                     x.ProductId == request.ProductId,
+                cancellationToken);
+
+        if (image is null)
+        {
+            return Result<Guid>.Failure(new Error("ProductImage.NotFound", "Product image was not found."));
+        }
+
+        var imageId = image.Id;
+
+        _context.ProductImages.Remove(image);
+
+        await _context.SaveChangesAsync(cancellationToken);
+
+        return Result<Guid>.Success(imageId);
+    }
+}

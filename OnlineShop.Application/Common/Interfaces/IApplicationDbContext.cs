@@ -1,5 +1,6 @@
 ﻿
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
 using OnlineShop.Domain.Entities;
 
 namespace OnlineShop.Application.Common.Interfaces;
@@ -23,4 +24,6 @@ public interface IApplicationDbContext
     DbSet<ProductVariantAttributeValue> ProductVariantAttributeValues { get; }
 
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
+
+    DatabaseFacade Database { get; }
 }
