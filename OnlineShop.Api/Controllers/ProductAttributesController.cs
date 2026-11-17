@@ -4,6 +4,7 @@ using OnlineShop.Application.Features.Catalog.ProductAttributes.CreateProductAtt
 using OnlineShop.Application.Features.Catalog.ProductAttributes.DeleteProductAttribute;
 using OnlineShop.Application.Features.Catalog.ProductAttributes.GetProductAttributes;
 using OnlineShop.Application.Features.Catalog.ProductAttributes.Options.CreateProductAttributeOption;
+using OnlineShop.Application.Features.Catalog.ProductAttributes.Options.DeleteProductAttributeOption;
 using OnlineShop.Application.Features.Catalog.ProductAttributes.Options.GetProductAttributeOptions;
 using OnlineShop.Application.Features.Catalog.ProductAttributes.Options.UpdateProductAttributeOption;
 using OnlineShop.Application.Features.Catalog.ProductAttributes.UpdateProductAttribute;
@@ -145,6 +146,27 @@ public class ProductAttributesController : ControllerBase
                 return NotFound(result.Error);
 
             if (result.Error.Code == "ProductAttributeOption.Duplicate")
+                return Conflict(result.Error);
+
+            return BadRequest(result.Error);
+        }
+
+        return NoContent();
+    }
+
+    [HttpDelete("options/{id:guid}")]
+    public async Task<IActionResult> DeleteProductAttributeOption(
+    Guid id,
+    CancellationToken cancellationToken)
+    {
+        var result = await _sender.Send(new DeleteProductAttributeOptionCommand(id), cancellationToken);
+
+        if (result.IsFailure)
+        {
+            if (result.Error.Code == "ProductAttributeOption.NotFound")
+                return NotFound(result.Error);
+
+            if (result.Error.Code == "ProductAttributeOption.InUse")
                 return Conflict(result.Error);
 
             return BadRequest(result.Error);

@@ -1,6 +1,10 @@
 ﻿
 using MediatR;
 using Microsoft.AspNetCore.Mvc;
+using OnlineShop.Application.Common.Models;
+using OnlineShop.Application.Features.Catalog.Products.Attributes.AssignProductAttributeValue;
+using OnlineShop.Application.Features.Catalog.Products.Attributes.DeleteProductAttributeValue;
+using OnlineShop.Application.Features.Catalog.Products.Attributes.UpdateProductAttributeValue;
 using OnlineShop.Application.Features.Catalog.Products.CreateProduct;
 using OnlineShop.Application.Features.Catalog.Products.DeleteProduct;
 using OnlineShop.Application.Features.Catalog.Products.GetProductById;
@@ -10,10 +14,17 @@ using OnlineShop.Application.Features.Catalog.Products.Images.GetProductImages;
 using OnlineShop.Application.Features.Catalog.Products.Images.UpdateProductImage;
 using OnlineShop.Application.Features.Catalog.Products.UpdateProduct;
 using OnlineShop.Application.Features.Catalog.Products.Variants.AdjustProductVariantStock;
+using OnlineShop.Application.Features.Catalog.Products.Variants.Attributes.AssignProductVariantAttributeValue;
+using OnlineShop.Application.Features.Catalog.Products.Variants.Attributes.GetProductVariantAttributeValues;
+using OnlineShop.Application.Features.Catalog.Products.Variants.Attributes.UpdateProductVariantAttributeValue;
 using OnlineShop.Application.Features.Catalog.Products.Variants.CreateProductVariant;
 using OnlineShop.Application.Features.Catalog.Products.Variants.DeleteProductVariant;
+using OnlineShop.Application.Features.Catalog.Products.Variants.GetProductVariantById;
+using OnlineShop.Application.Features.Catalog.Products.Variants.GetProductVariants;
+using OnlineShop.Application.Features.Catalog.Products.Variants.SearchProductVariants;
 using OnlineShop.Application.Features.Catalog.Products.Variants.SetDefaultProductVariant;
 using OnlineShop.Application.Features.Catalog.Products.Variants.UpdateProductVariant;
+
 
 namespace OnlineShop.Api.Controllers;
 
@@ -455,4 +466,273 @@ public class ProductsController : ControllerBase
         return Ok(result.Value);
     }
 
+    [HttpPost("{productId:guid}/Attributes")]
+    [ProducesResponseType(StatusCodes.Status201Created)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> AssignProductAttributeValue(Guid productId, [FromBody] AssignProductAttributeValueCommand command, CancellationToken cancellationToken)
+    {
+        command = command with
+        {
+            ProductId = productId
+        };
+
+        var result = await _sender.Send(command, cancellationToken);
+
+        if (result.IsFailure)
+        {
+            return result.Error.Code switch
+            {
+                "Product.NotFound" or
+                "ProductAttribute.NotFound" or
+                "ProductAttributeOption.NotFound" =>
+                    NotFound(result.Error),
+
+                "ProductAttribute.Inactive" or
+                "ProductAttribute.IsVariantAttribute" or
+                "ProductAttributeValue.AlreadyAssigned" =>
+                    Conflict(result.Error),
+
+                _ => BadRequest(result.Error)
+            };
+        }
+
+        return StatusCode(
+            StatusCodes.Status201Created,
+            new
+            {
+                Id = result.Value,
+                Message = "Product attribute value assigned successfully."
+            });
+    }
+
+    [HttpPut("{productId:guid}/Attributes/{attributeValueId:guid}")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> UpdateProductAttributeValue(Guid productId, Guid attributeValueId, [FromBody] UpdateProductAttributeValueCommand command, CancellationToken cancellationToken)
+    {
+        command = command with
+        {
+            ProductId = productId,
+            ProductAttributeValueId = attributeValueId
+        };
+
+        var result = await _sender.Send(command, cancellationToken);
+
+        if (result.IsFailure)
+        {
+            if (result.Error.Code == "ProductAttributeValue.NotFound" ||
+                result.Error.Code == "ProductAttributeOption.NotFound")
+            {
+                return NotFound(result.Error);
+            }
+
+            return BadRequest(result.Error);
+        }
+
+        return NoContent();
+    }
+
+
+    [HttpDelete("{productId:guid}/Attributes/{attributeValueId:guid}")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> DeleteProductAttributeValue(Guid productId, Guid attributeValueId, CancellationToken cancellationToken)
+    {
+        var command = new DeleteProductAttributeValueCommand(productId, attributeValueId);
+
+        var result = await _sender.Send(command, cancellationToken);
+
+        if (result.IsFailure)
+        {
+            if (result.Error.Code == "ProductAttributeValue.NotFound")
+            {
+                return NotFound(result.Error);
+            }
+
+            return BadRequest(result.Error);
+        }
+
+        return NoContent();
+    }
+
+    [HttpPost("{productId:guid}/Variants/{variantId:guid}/Attributes")]
+    [ProducesResponseType(StatusCodes.Status201Created)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> AssignProductVariantAttributeValue(Guid productId, Guid variantId, [FromBody] AssignProductVariantAttributeValueCommand command, CancellationToken cancellationToken)
+    {
+        command = command with
+        {
+            ProductId = productId,
+            ProductVariantId = variantId
+        };
+
+        var result = await _sender.Send(command, cancellationToken);
+
+        if (result.IsFailure)
+        {
+            return result.Error.Code switch
+            {
+                "Product.NotFound" or
+                "ProductVariant.NotFound" or
+                "ProductAttribute.NotFound" or
+                "ProductAttributeOption.NotFound" =>
+                    NotFound(result.Error),
+
+                "ProductAttribute.Inactive" or
+                "ProductAttribute.NotVariantAttribute" or
+                "ProductVariantAttributeValue.AlreadyAssigned" =>
+                    Conflict(result.Error),
+
+                _ => BadRequest(result.Error)
+            };
+        }
+
+        return StatusCode(
+            StatusCodes.Status201Created,
+            new
+            {
+                Id = result.Value,
+                Message = "Product variant attribute value assigned successfully."
+            });
+    }
+
+    [HttpPut("{productId:guid}/Variants/{variantId:guid}/Attributes/{attributeValueId:guid}")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> UpdateProductVariantAttributeValue(    Guid productId,    Guid variantId,    Guid attributeValueId,    [FromBody] UpdateProductVariantAttributeValueCommand command,    CancellationToken cancellationToken)
+    {
+        command = command with
+        {
+            ProductId = productId,
+            ProductVariantId = variantId,
+            ProductVariantAttributeValueId = attributeValueId
+        };
+
+        var result = await _sender.Send(command, cancellationToken);
+
+        if (result.IsFailure)
+        {
+            if (result.Error.Code == "ProductVariantAttributeValue.NotFound" ||
+                result.Error.Code == "ProductAttributeOption.NotFound")
+            {
+                return NotFound(result.Error);
+            }
+
+            return BadRequest(result.Error);
+        }
+
+        return NoContent();
+    }
+
+    [HttpGet("{productId:guid}/Variants/{variantId:guid}/Attributes")]
+    [ProducesResponseType(typeof(List<ProductVariantAttributeValueDto>), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> GetProductVariantAttributeValues(    Guid productId,    Guid variantId,    CancellationToken cancellationToken)
+    {
+        var query = new GetProductVariantAttributeValuesQuery(            productId,            variantId);
+
+        var result = await _sender.Send(query, cancellationToken);
+
+        if (result.IsFailure)
+        {
+            if (result.Error.Code == "ProductVariant.NotFound")
+            {
+                return NotFound(result.Error);
+            }
+
+            return BadRequest(result.Error);
+        }
+
+        return Ok(result.Value);
+    }
+
+    [HttpGet("{productId:guid}/Variants")]
+    [ProducesResponseType(typeof(List<ProductVariantDto>), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> GetProductVariants(    Guid productId,    CancellationToken cancellationToken)
+    {
+        var query = new GetProductVariantsQuery(productId);
+
+        var result = await _sender.Send(query, cancellationToken);
+
+        if (result.IsFailure)
+        {
+            if (result.Error.Code == "Product.NotFound")
+            {
+                return NotFound(result.Error);
+            }
+
+            return BadRequest(result.Error);
+        }
+
+        return Ok(result.Value);
+    }
+
+    [HttpGet("{productId:guid}/Variants/{variantId:guid}")]
+    [ProducesResponseType(typeof(ProductVDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> GetProductVariantById(    Guid productId,    Guid variantId,    CancellationToken cancellationToken)
+    {
+        var query = new GetProductVariantByIdQuery(            productId,            variantId);
+
+        var result = await _sender.Send(query, cancellationToken);
+
+        if (result.IsFailure)
+        {
+            if (result.Error.Code == "ProductVariant.NotFound")
+            {
+                return NotFound(result.Error);
+            }
+
+            return BadRequest(result.Error);
+        }
+
+        return Ok(result.Value);
+    }
+
+    [HttpGet("{productId:guid}/Variants/Search")]
+    [ProducesResponseType(typeof(PagedResult<ProductVariantDto>), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> SearchProductVariants(
+    Guid productId,
+    [FromQuery] string? searchTerm,
+    [FromQuery] bool? isActive,
+    [FromQuery] bool? inStock,
+    [FromQuery] decimal? minPrice,
+    [FromQuery] decimal? maxPrice,
+    [FromQuery] int pageNumber = 1,
+    [FromQuery] int pageSize = 20,
+    CancellationToken cancellationToken = default)
+    {
+        var query = new SearchProductVariantsQuery(
+            productId,
+            searchTerm,
+            isActive,
+            inStock,
+            minPrice,
+            maxPrice,
+            pageNumber,
+            pageSize);
+
+        var result = await _sender.Send(query, cancellationToken);
+
+        if (result.IsFailure)
+        {
+            if (result.Error.Code == "Product.NotFound")
+            {
+                return NotFound(result.Error);
+            }
+
+            return BadRequest(result.Error);
+        }
+
+        return Ok(result.Value);
+    }
 }
