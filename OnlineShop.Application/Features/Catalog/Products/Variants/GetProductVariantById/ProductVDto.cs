@@ -27,5 +27,5 @@ public sealed class ProductVDto
 
     public List<ProductVariantAttValueDto> Attributes { get; set; } = [];
 
-    public List<ProductVariantImageDto> Images { get; set; } = [];
+    public List<ProductVariantImDto> Images { get; set; } = [];
 }

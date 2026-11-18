@@ -56,7 +56,7 @@ public sealed class GetProductVariantByIdQueryHandler : IRequestHandler<GetProdu
                 Images = x.Images
                     .OrderByDescending(i => i.IsPrimary)
                     .ThenBy(i => i.DisplayOrder)
-                    .Select(i => new ProductVariantImageDto
+                    .Select(i => new ProductVariantImDto
                     {
                         Id = i.Id,
                         ImageUrl = i.ImageUrl,

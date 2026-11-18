@@ -1,6 +1,6 @@
 ﻿namespace OnlineShop.Application.Features.Catalog.Products.Variants.GetProductVariantById;
 
-public sealed class ProductVariantImageDto
+public sealed class ProductVariantImDto
 {
     public Guid Id { get; set; }
 

@@ -678,9 +678,9 @@ public class ProductsController : ControllerBase
     [HttpGet("{productId:guid}/Variants/{variantId:guid}")]
     [ProducesResponseType(typeof(ProductVDto), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
-    public async Task<IActionResult> GetProductVariantById(    Guid productId,    Guid variantId,    CancellationToken cancellationToken)
+    public async Task<IActionResult> GetProductVariantById(Guid productId, Guid variantId, CancellationToken cancellationToken)
     {
-        var query = new GetProductVariantByIdQuery(            productId,            variantId);
+        var query = new GetProductVariantByIdQuery(productId, variantId);
 
         var result = await _sender.Send(query, cancellationToken);
 
