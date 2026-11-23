@@ -23,6 +23,16 @@ public interface IApplicationDbContext
 
     DbSet<ProductVariantAttributeValue> ProductVariantAttributeValues { get; }
 
+    DbSet<Cart> Carts { get; }
+
+    DbSet<CartItem> CartItems { get; }
+
+    DbSet<Order> Orders { get; }
+
+    DbSet<OrderItem> OrderItems { get; }
+
+    DbSet<Payment> Payments { get; }
+
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
 
     DatabaseFacade Database { get; }
