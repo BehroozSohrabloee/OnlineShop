@@ -18,7 +18,7 @@ public class OrderItem
     // Price Snapshot (Toman)
     public decimal UnitPrice { get; set; }
 
-    public decimal DiscountPrice { get; set; }
+    public decimal? DiscountPrice { get; set; }
 
     public int Quantity { get; set; }
 

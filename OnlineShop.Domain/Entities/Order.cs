@@ -27,6 +27,9 @@ public class Order
 
     public decimal PayableAmount { get; set; }
 
+    // Idempotency
+    public string? IdempotencyKey { get; set; }
+
     // Order Status
     public OrderStatus Status { get; set; } = OrderStatus.Pending;
 
