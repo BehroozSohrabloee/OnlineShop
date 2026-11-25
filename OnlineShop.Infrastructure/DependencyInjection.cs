@@ -8,11 +8,12 @@ using Microsoft.IdentityModel.Tokens;
 using OnlineShop.Application.Common.Interfaces;
 using OnlineShop.Infrastructure.Identity.Configuration;
 using OnlineShop.Infrastructure.Identity.Entities;
+using OnlineShop.Infrastructure.Identity.Services;
 using OnlineShop.Infrastructure.Payments;
 using OnlineShop.Infrastructure.Payments.Configuration;
 using OnlineShop.Infrastructure.Persistence.Context;
+using OnlineShop.Infrastructure.Storage;
 using System.Security.Claims;
-using OnlineShop.Infrastructure.Identity.Services;
 using ApplicationAuthenticationService = OnlineShop.Application.Common.Interfaces.IAuthenticationService;
 
 namespace OnlineShop.Infrastructure;
@@ -69,9 +70,9 @@ public static class DependencyInjection
             .AddDefaultTokenProviders();
 
         services.Configure<JwtOptions>(configuration.GetSection(JwtOptions.SectionName));
-        services.AddScoped<
-    ApplicationAuthenticationService,
-    Identity.Services.AuthenticationService>();
+        services.AddScoped<ApplicationAuthenticationService, Identity.Services.AuthenticationService>();
+
+        services.AddScoped<IImageStorageService, LocalImageStorageService>();
 
         // JWT Authentication
         var jwtOptions = configuration

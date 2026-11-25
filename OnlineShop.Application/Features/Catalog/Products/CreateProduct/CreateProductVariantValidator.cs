@@ -9,7 +9,10 @@ public sealed class CreateProductVariantValidator
     public CreateProductVariantValidator()
     {
         RuleFor(x => x.SKU)
+            .Cascade(CascadeMode.Stop)
             .NotEmpty()
+            .Must(sku => !string.IsNullOrWhiteSpace(sku))
+            .WithMessage("SKU cannot contain only whitespace.")
             .MaximumLength(100);
 
         RuleFor(x => x.Name)

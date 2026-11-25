@@ -3,7 +3,6 @@ using Microsoft.EntityFrameworkCore;
 using OnlineShop.Application.Common.Errors;
 using OnlineShop.Application.Common.Interfaces;
 using OnlineShop.Application.Common.Results;
-using MediatR;
 
 namespace OnlineShop.Application.Features.Catalog.Products.Variants.SetDefaultProductVariant;
 

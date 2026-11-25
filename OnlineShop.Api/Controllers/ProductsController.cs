@@ -1,6 +1,8 @@
 ﻿
 using MediatR;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using OnlineShop.Application.Common.Constants;
 using OnlineShop.Application.Common.Models;
 using OnlineShop.Application.Features.Catalog.Products.Attributes.AssignProductAttributeValue;
 using OnlineShop.Application.Features.Catalog.Products.Attributes.DeleteProductAttributeValue;
@@ -12,6 +14,7 @@ using OnlineShop.Application.Features.Catalog.Products.GetProducts;
 using OnlineShop.Application.Features.Catalog.Products.Images.DeleteProductImage;
 using OnlineShop.Application.Features.Catalog.Products.Images.GetProductImages;
 using OnlineShop.Application.Features.Catalog.Products.Images.UpdateProductImage;
+using OnlineShop.Application.Features.Catalog.Products.Images.UploadProductImage;
 using OnlineShop.Application.Features.Catalog.Products.UpdateProduct;
 using OnlineShop.Application.Features.Catalog.Products.Variants.AdjustProductVariantStock;
 using OnlineShop.Application.Features.Catalog.Products.Variants.Attributes.AssignProductVariantAttributeValue;
@@ -40,6 +43,7 @@ public class ProductsController : ControllerBase
     }
 
     [HttpPost]
+    [Authorize(Roles = RoleNames.SuperAdmin + "," + RoleNames.ProductManager)]
     [ProducesResponseType(StatusCodes.Status201Created)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
@@ -134,6 +138,7 @@ public class ProductsController : ControllerBase
     }
 
     [HttpPut("{id:guid}")]
+    [Authorize(Roles = RoleNames.SuperAdmin + "," + RoleNames.ProductManager)]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
@@ -179,6 +184,7 @@ public class ProductsController : ControllerBase
     }
 
     [HttpDelete("{id:guid}")]
+    [Authorize(Roles = RoleNames.SuperAdmin + "," + RoleNames.ProductManager)]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
@@ -214,6 +220,7 @@ public class ProductsController : ControllerBase
     }
 
     [HttpPost("{productId:guid}/Variants")]
+    [Authorize(Roles = RoleNames.SuperAdmin + "," + RoleNames.ProductManager)]
     [ProducesResponseType(StatusCodes.Status201Created)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
@@ -259,6 +266,7 @@ public class ProductsController : ControllerBase
     }
 
     [HttpPut("{productId:guid}/Variants/{variantId:guid}")]
+    [Authorize(Roles = RoleNames.SuperAdmin + "," + RoleNames.ProductManager)]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
@@ -305,6 +313,7 @@ public class ProductsController : ControllerBase
     }
 
     [HttpPatch("{productId:guid}/Variants/{variantId:guid}/stock")]
+    [Authorize(Roles = RoleNames.SuperAdmin + "," + RoleNames.ProductManager)]
     public async Task<IActionResult> AdjustProductVariantStock(Guid productId, Guid variantId, [FromBody] AdjustProductVariantStockCommand command, CancellationToken cancellationToken)
     {
         var result = await _sender.Send(
@@ -340,6 +349,7 @@ public class ProductsController : ControllerBase
     }
 
     [HttpPut("{productId:guid}/Variants/{variantId:guid}/SetDefault")]
+    [Authorize(Roles = RoleNames.SuperAdmin + "," + RoleNames.ProductManager)]
     public async Task<IActionResult> SetDefaultProductVariant(Guid productId, Guid variantId, CancellationToken cancellationToken)
     {
         var command = new SetDefaultProductVariantCommand(
@@ -367,6 +377,7 @@ public class ProductsController : ControllerBase
     }
 
     [HttpDelete("{productId:guid}/Variants/{variantId:guid}")]
+    [Authorize(Roles = RoleNames.SuperAdmin + "," + RoleNames.ProductManager)]
     public async Task<IActionResult> DeleteProductVariant(Guid productId, Guid variantId, CancellationToken cancellationToken)
     {
         var command = new DeleteProductVariantCommand(productId, variantId);
@@ -396,6 +407,7 @@ public class ProductsController : ControllerBase
     }
 
     [HttpPut("{productId:guid}/Images/{imageId:guid}")]
+    [Authorize(Roles = RoleNames.SuperAdmin + "," + RoleNames.ProductManager)]
     public async Task<IActionResult> UpdateProductImage(Guid productId, Guid imageId, UpdateProductImageCommand command, CancellationToken cancellationToken)
     {
         command = command with
@@ -422,6 +434,7 @@ public class ProductsController : ControllerBase
     }
 
     [HttpDelete("{productId:guid}/Images/{imageId:guid}")]
+    [Authorize(Roles = RoleNames.SuperAdmin + "," + RoleNames.ProductManager)]
     public async Task<IActionResult> DeleteProductImage(Guid productId, Guid imageId, CancellationToken cancellationToken)
     {
         var command = new DeleteProductImageCommand(
@@ -466,7 +479,63 @@ public class ProductsController : ControllerBase
         return Ok(result.Value);
     }
 
+    [HttpPost("{productId:guid}/Images")]
+    [Authorize(Roles = RoleNames.SuperAdmin + "," + RoleNames.ProductManager)]
+    [Consumes("multipart/form-data")]
+    [RequestSizeLimit(6 * 1024 * 1024)]
+    [RequestFormLimits(MultipartBodyLengthLimit = 6 * 1024 * 1024)]
+    [ProducesResponseType(StatusCodes.Status201Created)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> UploadProductImage(Guid productId,  IFormFile file, [FromForm] Guid? productVariantId, [FromForm] string? altText, [FromForm] bool isPrimary = false, [FromForm] int displayOrder = 0, CancellationToken cancellationToken = default)
+    {
+        if (file is null || file.Length == 0)
+            return BadRequest("Please select an image.");
+
+        var extension = Path.GetExtension(file.FileName)
+            .ToLowerInvariant();
+
+        //if (!await HasValidImageSignatureAsync(
+        //        file,
+        //        extension,
+        //        cancellationToken))
+        //{
+        //    return BadRequest("The uploaded file is not a valid image.");
+        //}
+
+        var command = new UploadProductImageCommand(
+            productId,
+            productVariantId,
+            file,
+            altText,
+            isPrimary,
+            displayOrder);
+
+        var result = await _sender.Send(command, cancellationToken);
+
+        if (result.IsFailure)
+        {
+            if (result.Error.Code == "Product.NotFound" ||
+                result.Error.Code == "ProductVariant.NotFound")
+            {
+                return NotFound(result.Error);
+            }
+
+            return BadRequest(result.Error);
+        }
+
+        return CreatedAtAction(
+            nameof(GetProductImages),
+            new
+            {
+                productId,
+                productVariantId
+            },
+            result.Value);
+    }
+
     [HttpPost("{productId:guid}/Attributes")]
+    [Authorize(Roles = RoleNames.SuperAdmin + "," + RoleNames.ProductManager)]
     [ProducesResponseType(StatusCodes.Status201Created)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
@@ -508,6 +577,7 @@ public class ProductsController : ControllerBase
     }
 
     [HttpPut("{productId:guid}/Attributes/{attributeValueId:guid}")]
+    [Authorize(Roles = RoleNames.SuperAdmin + "," + RoleNames.ProductManager)]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
@@ -537,6 +607,7 @@ public class ProductsController : ControllerBase
 
 
     [HttpDelete("{productId:guid}/Attributes/{attributeValueId:guid}")]
+    [Authorize(Roles = RoleNames.SuperAdmin + "," + RoleNames.ProductManager)]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
@@ -560,6 +631,7 @@ public class ProductsController : ControllerBase
     }
 
     [HttpPost("{productId:guid}/Variants/{variantId:guid}/Attributes")]
+    [Authorize(Roles = RoleNames.SuperAdmin + "," + RoleNames.ProductManager)]
     [ProducesResponseType(StatusCodes.Status201Created)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
@@ -603,10 +675,11 @@ public class ProductsController : ControllerBase
     }
 
     [HttpPut("{productId:guid}/Variants/{variantId:guid}/Attributes/{attributeValueId:guid}")]
+    [Authorize(Roles = RoleNames.SuperAdmin + "," + RoleNames.ProductManager)]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
-    public async Task<IActionResult> UpdateProductVariantAttributeValue(    Guid productId,    Guid variantId,    Guid attributeValueId,    [FromBody] UpdateProductVariantAttributeValueCommand command,    CancellationToken cancellationToken)
+    public async Task<IActionResult> UpdateProductVariantAttributeValue(Guid productId, Guid variantId, Guid attributeValueId, [FromBody] UpdateProductVariantAttributeValueCommand command, CancellationToken cancellationToken)
     {
         command = command with
         {
@@ -634,9 +707,9 @@ public class ProductsController : ControllerBase
     [HttpGet("{productId:guid}/Variants/{variantId:guid}/Attributes")]
     [ProducesResponseType(typeof(List<ProductVariantAttributeValueDto>), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
-    public async Task<IActionResult> GetProductVariantAttributeValues(    Guid productId,    Guid variantId,    CancellationToken cancellationToken)
+    public async Task<IActionResult> GetProductVariantAttributeValues(Guid productId, Guid variantId, CancellationToken cancellationToken)
     {
-        var query = new GetProductVariantAttributeValuesQuery(            productId,            variantId);
+        var query = new GetProductVariantAttributeValuesQuery(productId, variantId);
 
         var result = await _sender.Send(query, cancellationToken);
 
@@ -656,7 +729,7 @@ public class ProductsController : ControllerBase
     [HttpGet("{productId:guid}/Variants")]
     [ProducesResponseType(typeof(List<ProductVariantDto>), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
-    public async Task<IActionResult> GetProductVariants(    Guid productId,    CancellationToken cancellationToken)
+    public async Task<IActionResult> GetProductVariants(Guid productId, CancellationToken cancellationToken)
     {
         var query = new GetProductVariantsQuery(productId);
 
@@ -735,4 +808,48 @@ public class ProductsController : ControllerBase
 
         return Ok(result.Value);
     }
+
+    //private static async Task<bool> HasValidImageSignatureAsync(IFormFile file, string extension, CancellationToken cancellationToken)
+    //{
+    //    await using var stream = file.OpenReadStream();
+
+    //    var header = new byte[12];
+
+    //    var bytesRead = await stream.ReadAsync(
+    //        header.AsMemory(0, header.Length),
+    //        cancellationToken);
+
+    //    return extension switch
+    //    {
+    //        ".jpg" or ".jpeg" =>
+    //            bytesRead >= 3 &&
+    //            header[0] == 0xFF &&
+    //            header[1] == 0xD8 &&
+    //            header[2] == 0xFF,
+
+    //        ".png" =>
+    //            bytesRead >= 8 &&
+    //            header[0] == 0x89 &&
+    //            header[1] == 0x50 &&
+    //            header[2] == 0x4E &&
+    //            header[3] == 0x47 &&
+    //            header[4] == 0x0D &&
+    //            header[5] == 0x0A &&
+    //            header[6] == 0x1A &&
+    //            header[7] == 0x0A,
+
+    //        ".webp" =>
+    //            bytesRead >= 12 &&
+    //            header[0] == (byte)'R' &&
+    //            header[1] == (byte)'I' &&
+    //            header[2] == (byte)'F' &&
+    //            header[3] == (byte)'F' &&
+    //            header[8] == (byte)'W' &&
+    //            header[9] == (byte)'E' &&
+    //            header[10] == (byte)'B' &&
+    //            header[11] == (byte)'P',
+
+    //        _ => false
+    //    };
+    //}
 }

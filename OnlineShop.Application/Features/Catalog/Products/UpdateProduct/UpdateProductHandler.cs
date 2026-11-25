@@ -30,9 +30,7 @@ public sealed class UpdateProductHandler : IRequestHandler<UpdateProductCommand,
 
         // 2. Check category
         var categoryExists = await _context.Categories
-            .AnyAsync(
-                x => x.Id == request.CategoryId,
-                cancellationToken);
+            .AnyAsync(x => x.Id == request.CategoryId && x.IsActive, cancellationToken);
 
         if (!categoryExists)
         {
