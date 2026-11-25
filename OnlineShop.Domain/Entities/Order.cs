@@ -30,6 +30,8 @@ public class Order
     // Idempotency
     public string? IdempotencyKey { get; set; }
 
+    public DateTime? PaymentExpiresAt { get; set; }
+
     // Order Status
     public OrderStatus Status { get; set; } = OrderStatus.Pending;
 

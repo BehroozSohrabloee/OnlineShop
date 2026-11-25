@@ -2,8 +2,9 @@
 using MediatR;
 using Microsoft.AspNetCore.Mvc;
 using OnlineShop.Application.Features.Orders.CreateOrder;
-using OnlineShop.Application.Features.Orders.GetOrders;
 using OnlineShop.Application.Features.Orders.GetOrderById;
+using OnlineShop.Application.Features.Orders.GetOrders;
+using OnlineShop.Application.Features.Orders.UpdateOrderStatus;
 
 namespace OnlineShop.Api.Controllers;
 
@@ -61,6 +62,24 @@ public class OrdersController : ControllerBase
             {
                 Id = id
             },
+            cancellationToken);
+
+        return Ok(response);
+    }
+
+    [HttpPut("{id:guid}/status")]
+    [ProducesResponseType(
+    typeof(UpdateOrderStatusResponse),
+    StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    public async Task<ActionResult<UpdateOrderStatusResponse>> UpdateStatus(Guid id, [FromBody] UpdateOrderStatusCommand command, CancellationToken cancellationToken)
+    {
+        command.OrderId = id;
+
+        var response = await _sender.Send(
+            command,
             cancellationToken);
 
         return Ok(response);

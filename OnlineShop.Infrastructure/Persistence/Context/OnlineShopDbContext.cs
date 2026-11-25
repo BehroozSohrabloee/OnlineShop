@@ -1,10 +1,13 @@
-﻿using Microsoft.EntityFrameworkCore;
+﻿using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore;
 using OnlineShop.Application.Common.Interfaces;
 using OnlineShop.Domain.Entities;
+using OnlineShop.Infrastructure.Identity.Entities;
 
 namespace OnlineShop.Infrastructure.Persistence.Context;
 
-public class OnlineShopDbContext : DbContext, IApplicationDbContext
+public class OnlineShopDbContext : IdentityDbContext<ApplicationUser, IdentityRole<Guid>, Guid>, IApplicationDbContext
 {
     public OnlineShopDbContext(DbContextOptions<OnlineShopDbContext> options) : base(options)
     {
@@ -13,6 +16,7 @@ public class OnlineShopDbContext : DbContext, IApplicationDbContext
     public DbSet<Category> Categories => Set<Category>();
 
     public DbSet<Product> Products => Set<Product>();
+
     public DbSet<ProductVariant> ProductVariants => Set<ProductVariant>();
 
     public DbSet<ProductImage> ProductImages => Set<ProductImage>();
@@ -35,10 +39,13 @@ public class OnlineShopDbContext : DbContext, IApplicationDbContext
 
     public DbSet<Payment> Payments => Set<Payment>();
 
+    public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
 
-        modelBuilder.ApplyConfigurationsFromAssembly(typeof(OnlineShopDbContext).Assembly);
+        modelBuilder.ApplyConfigurationsFromAssembly(
+            typeof(OnlineShopDbContext).Assembly);
     }
 }
