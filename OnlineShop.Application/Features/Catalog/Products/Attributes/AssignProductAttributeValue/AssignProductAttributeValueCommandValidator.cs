@@ -2,7 +2,7 @@
 
 namespace OnlineShop.Application.Features.Catalog.Products.Attributes.AssignProductAttributeValue;
 
-public sealed class AssignProductAttributeValueCommandValidator    : AbstractValidator<AssignProductAttributeValueCommand>
+public sealed class AssignProductAttributeValueCommandValidator : AbstractValidator<AssignProductAttributeValueCommand>
 {
     public AssignProductAttributeValueCommandValidator()
     {
@@ -12,14 +12,26 @@ public sealed class AssignProductAttributeValueCommandValidator    : AbstractVal
         RuleFor(x => x.ProductAttributeId)
             .NotEmpty();
 
+
+
         RuleFor(x => x)
-            .Must(x =>
-                (x.ProductAttributeOptionId.HasValue && x.CustomValue is null)
-                ||
-                (!x.ProductAttributeOptionId.HasValue &&
-                 !string.IsNullOrWhiteSpace(x.CustomValue)))
-            .WithMessage(
-                "Exactly one of ProductAttributeOptionId or CustomValue must be provided.");
+    .Must(x =>
+        (x.ProductAttributeOptionId.HasValue &&
+         string.IsNullOrWhiteSpace(x.CustomValue))
+        ||
+        (!x.ProductAttributeOptionId.HasValue &&
+         !string.IsNullOrWhiteSpace(x.CustomValue)))
+    .WithMessage(
+        "Exactly one of ProductAttributeOptionId or CustomValue must be provided.");
+
+        //RuleFor(x => x)
+        //    .Must(x =>
+        //        (x.ProductAttributeOptionId.HasValue && x.CustomValue is null)
+        //        ||
+        //        (!x.ProductAttributeOptionId.HasValue &&
+        //         !string.IsNullOrWhiteSpace(x.CustomValue)))
+        //    .WithMessage(
+        //        "Exactly one of ProductAttributeOptionId or CustomValue must be provided.");
 
         RuleFor(x => x.ProductAttributeOptionId)
             .Must(x => !x.HasValue || x.Value != Guid.Empty)
