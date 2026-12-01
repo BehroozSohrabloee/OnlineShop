@@ -39,15 +39,19 @@ public sealed record ProductImageDto(
 );
 
 public sealed record ProductAttributeDto(
+        Guid Id,
     Guid AttributeId,
     string AttributeName,
+     Guid? ProductAttributeOptionId,
     string? Value,
     string? OptionName
 );
 
 public sealed record ProductVariantAttributeDto(
+        Guid Id,
     Guid AttributeId,
     string AttributeName,
+    Guid? ProductAttributeOptionId,
     string? Value,
     string? OptionName
 );

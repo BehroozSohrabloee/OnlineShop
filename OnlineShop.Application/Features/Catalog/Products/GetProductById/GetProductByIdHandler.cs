@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using OnlineShop.Application.Common.Errors;
 using OnlineShop.Application.Common.Interfaces;
 using OnlineShop.Application.Common.Results;
+using OnlineShop.Domain.Entities;
 
 namespace OnlineShop.Application.Features.Catalog.Products.GetProductById;
 
@@ -56,8 +57,10 @@ public sealed class GetProductByIdHandler : IRequestHandler<GetProductByIdQuery,
 
                         v.AttributeValues
                             .Select(av => new ProductVariantAttributeDto(
+                                av.Id,
                                 av.ProductAttributeId,
                                 av.ProductAttribute.Name,
+                                av.ProductAttributeOptionId,
                                 av.CustomValue,
                                 av.ProductAttributeOption != null
                                     ? av.ProductAttributeOption.DisplayName
@@ -92,8 +95,10 @@ public sealed class GetProductByIdHandler : IRequestHandler<GetProductByIdQuery,
 
                 x.AttributeValues
                     .Select(av => new ProductAttributeDto(
+                         av.Id,
                         av.ProductAttributeId,
                         av.ProductAttribute.Name,
+                        av.ProductAttributeOptionId,
                         av.CustomValue,
                         av.ProductAttributeOption != null
                             ? av.ProductAttributeOption.DisplayName
