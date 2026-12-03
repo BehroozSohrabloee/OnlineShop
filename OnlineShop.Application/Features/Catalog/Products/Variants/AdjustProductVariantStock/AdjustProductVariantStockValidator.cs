@@ -19,5 +19,12 @@ public sealed class AdjustProductVariantStockValidator : AbstractValidator<Adjus
         RuleFor(x => x.Operation)
             .Must(x => x == "Increase" || x == "Decrease")
             .WithMessage("Operation must be Increase or Decrease.");
+        RuleFor(x => x.Quantity)
+            .GreaterThan(0)
+            .WithMessage("Quantity must be greater than zero.");
+
+        RuleFor(x => x.Operation)
+            .Must(x => x == "Increase" || x == "Decrease")
+            .WithMessage("Operation must be Increase or Decrease.");
     }
 }

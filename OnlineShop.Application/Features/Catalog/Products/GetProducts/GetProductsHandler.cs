@@ -6,7 +6,7 @@ using OnlineShop.Application.Common.Results;
 
 namespace OnlineShop.Application.Features.Catalog.Products.GetProducts;
 
-public sealed class GetProductsHandler    : IRequestHandler<        GetProductsQuery,        Result<PagedResult<ProductListItemDto>>>
+public sealed class GetProductsHandler : IRequestHandler<GetProductsQuery, Result<PagedResult<ProductListItemDto>>>
 {
     private readonly IApplicationDbContext _context;
 
@@ -15,7 +15,7 @@ public sealed class GetProductsHandler    : IRequestHandler<        GetProductsQ
         _context = context;
     }
 
-    public async Task<Result<PagedResult<ProductListItemDto>>> Handle(        GetProductsQuery request,        CancellationToken cancellationToken)
+    public async Task<Result<PagedResult<ProductListItemDto>>> Handle(GetProductsQuery request, CancellationToken cancellationToken)
     {
         var query = _context.Products
             .AsNoTracking()
@@ -111,12 +111,26 @@ public sealed class GetProductsHandler    : IRequestHandler<        GetProductsQ
                     .Select(v => (int?)v.StockQuantity)
                     .FirstOrDefault(),
 
-                x.Images
-                    .Where(i =>
-                        i.ProductVariantId == null &&
-                        i.IsPrimary)
-                    .Select(i => i.ImageUrl)
-                    .FirstOrDefault()
+                x.Variants
+    .Where(v => v.IsDefault)
+    .SelectMany(v => v.Images)
+    .Where(i => i.IsPrimary)
+    .Select(i => i.ImageUrl)
+    .FirstOrDefault()
+    ??
+    x.Images
+        .Where(i =>
+            i.ProductVariantId == null &&
+            i.IsPrimary)
+        .Select(i => i.ImageUrl)
+        .FirstOrDefault()
+
+            //x.Images
+            //    .Where(i =>
+            //        i.ProductVariantId == null &&
+            //        i.IsPrimary)
+            //    .Select(i => i.ImageUrl)
+            //    .FirstOrDefault()
             ))
             .ToListAsync(cancellationToken);
 

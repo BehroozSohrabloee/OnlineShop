@@ -82,6 +82,12 @@ using (var scope = app.Services.CreateScope())
     var firstName = adminConfiguration["FirstName"] ?? string.Empty;
     var lastName = adminConfiguration["LastName"] ?? string.Empty;
 
+    //var email = "sohrabloee.b@gmail.com";
+    //var userName = "sohrabloee.b@gmail.com";
+    //var password = "Be101921@";
+    //var firstName = "Behrooz";
+    //var lastName = "Sohrabloee";
+
     await SuperAdminSeeder.SeedAsync(userManager, email ?? string.Empty, userName ?? string.Empty, password ?? string.Empty, firstName, lastName);
 }
 
