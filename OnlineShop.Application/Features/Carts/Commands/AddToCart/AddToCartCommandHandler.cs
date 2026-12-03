@@ -7,18 +7,18 @@ using OnlineShop.Application.Features.Carts.Queries.GetCart;
 
 namespace OnlineShop.Application.Features.Carts.Commands.AddToCart;
 
-public class AddToCartCommandHandler    : IRequestHandler<AddToCartCommand, CartDto?>
+public class AddToCartCommandHandler : IRequestHandler<AddToCartCommand, CartDto?>
 {
     private readonly IApplicationDbContext _context;
     private readonly ISender _sender;
 
-    public AddToCartCommandHandler(        IApplicationDbContext context,        ISender sender)
+    public AddToCartCommandHandler(IApplicationDbContext context, ISender sender)
     {
         _context = context;
         _sender = sender;
     }
 
-    public async Task<CartDto?> Handle(        AddToCartCommand request,        CancellationToken cancellationToken)
+    public async Task<CartDto?> Handle(AddToCartCommand request, CancellationToken cancellationToken)
     {
         if (request.Quantity <= 0)
             throw new ArgumentException("Quantity must be greater than zero.");

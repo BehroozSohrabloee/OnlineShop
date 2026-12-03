@@ -9,10 +9,12 @@ namespace OnlineShop.Application.Features.Catalog.Products.Images.DeleteProductI
 public sealed class DeleteProductImageHandler : IRequestHandler<DeleteProductImageCommand, Result<Guid>>
 {
     private readonly IApplicationDbContext _context;
+    private readonly IImageStorageService _imageStorageService;
 
-    public DeleteProductImageHandler(IApplicationDbContext context)
+    public DeleteProductImageHandler(IApplicationDbContext context, IImageStorageService imageStorageService)
     {
         _context = context;
+        _imageStorageService = imageStorageService;
     }
 
     public async Task<Result<Guid>> Handle(DeleteProductImageCommand request, CancellationToken cancellationToken)
@@ -29,10 +31,15 @@ public sealed class DeleteProductImageHandler : IRequestHandler<DeleteProductIma
         }
 
         var imageId = image.Id;
+        var imageUrl = image.ImageUrl;
 
         _context.ProductImages.Remove(image);
 
         await _context.SaveChangesAsync(cancellationToken);
+
+        await _imageStorageService.DeleteAsync(
+            imageUrl,
+            cancellationToken);
 
         return Result<Guid>.Success(imageId);
     }

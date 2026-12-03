@@ -7,12 +7,12 @@ using OnlineShop.Application.Features.Carts.Queries.GetCart;
 
 namespace OnlineShop.Application.Features.Carts.Commands.ClearCart;
 
-public class ClearCartCommandHandler    : IRequestHandler<ClearCartCommand, CartDto?>
+public class ClearCartCommandHandler : IRequestHandler<ClearCartCommand, CartDto?>
 {
     private readonly IApplicationDbContext _context;
     private readonly ISender _sender;
 
-    public ClearCartCommandHandler(        IApplicationDbContext context,        ISender sender)
+    public ClearCartCommandHandler(IApplicationDbContext context, ISender sender)
     {
         _context = context;
         _sender = sender;
