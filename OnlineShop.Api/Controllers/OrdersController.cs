@@ -28,6 +28,11 @@ public class OrdersController : ControllerBase
     [ProducesResponseType(StatusCodes.Status500InternalServerError)]
     public async Task<ActionResult<CreateOrderResponse>> Create([FromBody] CreateOrderCommand command, [FromHeader(Name = "Idempotency-Key")] string? idempotencyKey, CancellationToken cancellationToken)
     {
+        if (string.IsNullOrWhiteSpace(idempotencyKey))
+        {
+            return BadRequest("Idempotency-Key header is required.");
+        }
+
         command.IdempotencyKey = idempotencyKey ?? string.Empty;
 
         var response = await _sender.Send(

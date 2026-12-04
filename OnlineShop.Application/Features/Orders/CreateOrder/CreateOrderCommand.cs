@@ -17,5 +17,5 @@ public class CreateOrderCommand : IRequest<CreateOrderResponse>
 
     public string? PostalCode { get; set; }
 
-    public string IdempotencyKey { get; set; } = null!;
+    public string IdempotencyKey { get; set; } = string.Empty;
 }

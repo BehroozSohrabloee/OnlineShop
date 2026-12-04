@@ -7,4 +7,6 @@ public class PaymentVerificationRequest
     public string Authority { get; set; } = null!;
 
     public string? TransactionId { get; set; }
+
+    public decimal ExpectedAmount { get; set; }
 }

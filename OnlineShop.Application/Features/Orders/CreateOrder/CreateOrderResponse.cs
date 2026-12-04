@@ -20,6 +20,14 @@ public class CreateOrderResponse
 
     public decimal PayableAmount { get; set; }
 
+    public string CustomerName { get; set; } = string.Empty;
+
+    public string Mobile { get; set; } = string.Empty;
+
+    public string ShippingAddress { get; set; } = string.Empty;
+
+    public string? PostalCode { get; set; }
+
     public DateTime CreatedAt { get; set; }
 
     // Order Items

@@ -162,7 +162,12 @@ public static class DependencyInjection
         switch (paymentGatewayProvider.Trim().ToLowerInvariant())
         {
             case "mock":
-                services.AddScoped<IPaymentGateway, MockPaymentGateway>();
+                services.AddScoped<MockPaymentGateway>();
+
+                services.AddScoped<IPaymentGateway>(
+                    provider => provider.GetRequiredService<MockPaymentGateway>()
+                );
+
                 break;
 
             default:

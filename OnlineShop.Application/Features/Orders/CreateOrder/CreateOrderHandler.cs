@@ -271,6 +271,11 @@ public class CreateOrderHandler : IRequestHandler<CreateOrderCommand, CreateOrde
             OrderNumber = order.OrderNumber,
             Status = order.Status,
 
+            CustomerName = order.CustomerName,
+            Mobile = order.Mobile,
+            ShippingAddress = order.ShippingAddress,
+            PostalCode = order.PostalCode,
+
             TotalAmount = order.TotalAmount,
             DiscountAmount = order.DiscountAmount,
             ShippingCost = order.ShippingCost,

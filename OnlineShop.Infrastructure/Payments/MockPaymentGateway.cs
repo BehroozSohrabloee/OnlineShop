@@ -1,11 +1,22 @@
-﻿using OnlineShop.Application.Common.Interfaces;
+﻿using System.Collections.Concurrent;
+using OnlineShop.Application.Common.Interfaces;
 using OnlineShop.Application.Common.Models.Payments;
 
 namespace OnlineShop.Infrastructure.Payments;
 
 public class MockPaymentGateway : IPaymentGateway
 {
-    public Task<PaymentRequestResult> RequestPaymentAsync(PaymentRequest request, CancellationToken cancellationToken = default)
+    private sealed record MockPaymentState(
+        decimal Amount,
+        bool? IsSuccessful = null
+    );
+
+    private static readonly ConcurrentDictionary<string, MockPaymentState>
+        PaymentStates = new();
+
+    public Task<PaymentRequestResult> RequestPaymentAsync(
+        PaymentRequest request,
+        CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
 
@@ -21,23 +32,44 @@ public class MockPaymentGateway : IPaymentGateway
 
         var authority = $"MOCK-{request.PaymentId:N}";
 
-        var result = new PaymentRequestResult
+        PaymentStates[authority] = new MockPaymentState(
+            request.Amount
+        );
+
+        return Task.FromResult(new PaymentRequestResult
         {
             IsSuccess = true,
             Authority = authority,
             PaymentUrl = $"mock://payment/{authority}"
-        };
-
-        return Task.FromResult(result);
+        });
     }
 
-    public Task<PaymentVerificationResult> VerifyPaymentAsync(PaymentVerificationRequest request, CancellationToken cancellationToken = default)
+    public void SetPaymentOutcome(
+        string authority,
+        bool isSuccessful)
+    {
+        if (!PaymentStates.TryGetValue(authority, out var state))
+        {
+            throw new InvalidOperationException(
+                "Mock payment authority was not found."
+            );
+        }
+
+        PaymentStates[authority] = state with
+        {
+            IsSuccessful = isSuccessful
+        };
+    }
+
+    public Task<PaymentVerificationResult> VerifyPaymentAsync(
+        PaymentVerificationRequest request,
+        CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
 
-        var expectedAuthority = $"MOCK-{request.PaymentId:N}";
-
-        if (request.Authority != expectedAuthority)
+        if (!PaymentStates.TryGetValue(
+                request.Authority,
+                out var state))
         {
             return Task.FromResult(new PaymentVerificationResult
             {
@@ -47,13 +79,42 @@ public class MockPaymentGateway : IPaymentGateway
             });
         }
 
-        var result = new PaymentVerificationResult
+        if (request.Authority != $"MOCK-{request.PaymentId:N}")
+        {
+            return Task.FromResult(new PaymentVerificationResult
+            {
+                IsSuccess = false,
+                ErrorCode = "INVALID_AUTHORITY",
+                ErrorMessage = "Payment authority is invalid."
+            });
+        }
+
+        if (state.IsSuccessful is null)
+        {
+            return Task.FromResult(new PaymentVerificationResult
+            {
+                IsSuccess = false,
+                ErrorCode = "PAYMENT_NOT_COMPLETED",
+                ErrorMessage = "Mock payment has not been completed."
+            });
+        }
+
+        if (state.IsSuccessful == false)
+        {
+            return Task.FromResult(new PaymentVerificationResult
+            {
+                IsSuccess = false,
+                ErrorCode = "PAYMENT_FAILED",
+                ErrorMessage = "Mock payment was unsuccessful."
+            });
+        }
+
+        return Task.FromResult(new PaymentVerificationResult
         {
             IsSuccess = true,
+            VerifiedAmount = state.Amount,
             TransactionId = $"MOCK-TRX-{request.PaymentId:N}",
             ReferenceId = $"MOCK-REF-{request.PaymentId:N}"
-        };
-
-        return Task.FromResult(result);
+        });
     }
 }
