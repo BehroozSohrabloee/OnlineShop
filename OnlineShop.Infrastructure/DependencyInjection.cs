@@ -4,11 +4,13 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.IdentityModel.Tokens;
 using OnlineShop.Application.Common.Interfaces;
 using OnlineShop.Infrastructure.Identity.Configuration;
 using OnlineShop.Infrastructure.Identity.Entities;
 using OnlineShop.Infrastructure.Identity.Services;
+using OnlineShop.Infrastructure.Identity.Validators;
 using OnlineShop.Infrastructure.Payments;
 using OnlineShop.Infrastructure.Payments.Configuration;
 using OnlineShop.Infrastructure.Persistence.Context;
@@ -45,8 +47,7 @@ public static class DependencyInjection
                 serviceProvider.GetRequiredService<OnlineShopDbContext>());
 
         // Identity
-        services
-            .AddIdentity<ApplicationUser, IdentityRole<Guid>>(options =>
+        services.AddIdentity<ApplicationUser, IdentityRole<Guid>>(options =>
             {
                 // Password
                 options.Password.RequiredLength = 8;
@@ -59,8 +60,7 @@ public static class DependencyInjection
                 options.User.RequireUniqueEmail = true;
 
                 // Lockout
-                options.Lockout.DefaultLockoutTimeSpan =
-                    TimeSpan.FromMinutes(15);
+                options.Lockout.DefaultLockoutTimeSpan = TimeSpan.FromMinutes(15);
 
                 options.Lockout.MaxFailedAccessAttempts = 5;
 
@@ -68,6 +68,9 @@ public static class DependencyInjection
             })
             .AddEntityFrameworkStores<OnlineShopDbContext>()
             .AddDefaultTokenProviders();
+        services.RemoveAll<IUserValidator<ApplicationUser>>();
+
+        services.AddScoped<IUserValidator<ApplicationUser>, OptionalEmailUserValidator>();
 
         services.Configure<JwtOptions>(configuration.GetSection(JwtOptions.SectionName));
         services.AddScoped<ApplicationAuthenticationService, Identity.Services.AuthenticationService>();

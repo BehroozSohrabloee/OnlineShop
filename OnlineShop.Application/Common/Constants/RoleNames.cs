@@ -7,4 +7,6 @@ public static class RoleNames
     public const string ProductManager = "ProductManager";
 
     public const string OrderManager = "OrderManager";
+
+    public const string Customer = "Customer";
 }

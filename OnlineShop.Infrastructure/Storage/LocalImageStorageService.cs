@@ -16,10 +16,7 @@ public sealed class LocalImageStorageService : IImageStorageService
         Directory.CreateDirectory(_uploadDirectory);
     }
 
-    public async Task<string> SaveAsync(
-        Stream fileStream,
-        string fileExtension,
-        CancellationToken cancellationToken = default)
+    public async Task<string> SaveAsync(Stream fileStream, string fileExtension, CancellationToken cancellationToken = default)
     {
         var fileName = $"{Guid.NewGuid():N}{fileExtension.ToLowerInvariant()}";
 
@@ -40,9 +37,7 @@ public sealed class LocalImageStorageService : IImageStorageService
         return $"{_requestPath}/{fileName}";
     }
 
-    public Task DeleteAsync(
-        string imageUrl,
-        CancellationToken cancellationToken = default)
+    public Task DeleteAsync(string imageUrl, CancellationToken cancellationToken = default)
     {
         var fileName = Path.GetFileName(imageUrl);
 

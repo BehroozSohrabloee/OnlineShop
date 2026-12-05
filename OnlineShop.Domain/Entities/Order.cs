@@ -32,6 +32,8 @@ public class Order
 
     public DateTime? PaymentExpiresAt { get; set; }
 
+    public Guid? UserId { get; set; }
+
     // Order Status
     public OrderStatus Status { get; set; } = OrderStatus.Pending;
 

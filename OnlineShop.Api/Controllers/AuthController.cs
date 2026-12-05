@@ -2,6 +2,7 @@
 using Microsoft.AspNetCore.Mvc;
 using OnlineShop.Application.Features.Authentication.Login;
 using OnlineShop.Application.Features.Authentication.Refresh;
+using OnlineShop.Application.Features.Authentication.RegisterCustomer;
 
 namespace OnlineShop.Api.Controllers;
 
@@ -52,6 +53,24 @@ public class AuthController : ControllerBase
             return Unauthorized(new
             {
                 message = "Invalid or expired refresh token."
+            });
+        }
+
+        return Ok(result);
+    }
+
+    [HttpPost("register")]
+    public async Task<IActionResult> Register([FromBody] RegisterCustomerCommand command, CancellationToken cancellationToken)
+    {
+        command.IpAddress = HttpContext.Connection.RemoteIpAddress?.ToString();
+
+        var result = await _sender.Send(command, cancellationToken);
+
+        if (result is null)
+        {
+            return Conflict(new
+            {
+                message = "این شماره موبایل قبلاً ثبت شده است."
             });
         }
 

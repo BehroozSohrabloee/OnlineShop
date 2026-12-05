@@ -2,6 +2,8 @@
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using OnlineShop.Domain.Entities;
 using OnlineShop.Domain.Enums;
+using OnlineShop.Infrastructure.Identity.Entities;
+using System.Reflection.Emit;
 
 namespace OnlineShop.Infrastructure.Persistence.Configurations;
 
@@ -63,6 +65,11 @@ public class OrderConfiguration : IEntityTypeConfiguration<Order>
         builder.Property(x => x.IdempotencyKey)
             .HasMaxLength(100)
         .IsRequired(false);
+
+        builder.HasOne<ApplicationUser>()
+         .WithMany()
+         .HasForeignKey(order => order.UserId)
+         .OnDelete(DeleteBehavior.Restrict);
 
         builder.HasIndex(x => x.IdempotencyKey)
             .IsUnique()

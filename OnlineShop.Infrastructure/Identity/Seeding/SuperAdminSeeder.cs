@@ -7,11 +7,11 @@ namespace OnlineShop.Infrastructure.Identity.Seeding;
 public static class SuperAdminSeeder
 {
     public static async Task SeedAsync(UserManager<ApplicationUser> userManager,
-        string email="sohrabloee.b@gmail.com",
-        string userName= "sohrabloee.b@gmail.com",
-        string password="Be101921",
-        string firstName="Behrooz",
-        string lastName="Sohrabloee")
+        string email,
+        string userName,
+        string password,
+        string firstName,
+        string lastName)
     {
         if (string.IsNullOrWhiteSpace(email) ||
             string.IsNullOrWhiteSpace(userName) ||

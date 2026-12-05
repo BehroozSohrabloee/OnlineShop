@@ -1,17 +1,18 @@
 ﻿
-using System.IdentityModel.Tokens.Jwt;
-using System.Security.Claims;
-using System.Security.Cryptography;
-using System.Text;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
+using OnlineShop.Application.Common.Constants;
 using OnlineShop.Application.Common.Interfaces;
 using OnlineShop.Application.Common.Models.Authentication;
 using OnlineShop.Infrastructure.Identity.Configuration;
 using OnlineShop.Infrastructure.Identity.Entities;
 using OnlineShop.Infrastructure.Persistence.Context;
+using System.IdentityModel.Tokens.Jwt;
+using System.Security.Claims;
+using System.Security.Cryptography;
+using System.Text;
 
 namespace OnlineShop.Infrastructure.Identity.Services;
 
@@ -23,11 +24,7 @@ public class AuthenticationService : IAuthenticationService
     private readonly JwtOptions _jwtOptions;
     private readonly SymmetricSecurityKey _signingKey;
 
-    public AuthenticationService(
-        UserManager<ApplicationUser> userManager,
-        SignInManager<ApplicationUser> signInManager,
-        OnlineShopDbContext dbContext,
-        IOptions<JwtOptions> jwtOptions)
+    public AuthenticationService(UserManager<ApplicationUser> userManager, SignInManager<ApplicationUser> signInManager, OnlineShopDbContext dbContext, IOptions<JwtOptions> jwtOptions)
     {
         _userManager = userManager;
         _signInManager = signInManager;
@@ -137,10 +134,7 @@ public class AuthenticationService : IAuthenticationService
         };
     }
 
-    public async Task<AuthTokenResponse?> RefreshAsync(
-    string refreshToken,
-    string? ipAddress,
-    CancellationToken cancellationToken = default)
+    public async Task<AuthTokenResponse?> RefreshAsync(string refreshToken, string? ipAddress, CancellationToken cancellationToken = default)
     {
         if (string.IsNullOrWhiteSpace(refreshToken))
             return null;
@@ -258,10 +252,7 @@ public class AuthenticationService : IAuthenticationService
         };
     }
 
-    private (string Token, DateTime ExpiresAt) GenerateAccessToken(
-    ApplicationUser user,
-    IList<string> roles,
-    DateTime now)
+    private (string Token, DateTime ExpiresAt) GenerateAccessToken(ApplicationUser user, IList<string> roles, DateTime now)
     {
         var expiresAt = now.AddMinutes(
             _jwtOptions.AccessTokenExpirationMinutes);
@@ -323,5 +314,57 @@ public class AuthenticationService : IAuthenticationService
                     .SetProperty(x => x.RevokedAt, revokedAt)
                     .SetProperty(x => x.RevokedByIp, ipAddress),
                 cancellationToken);
+    }
+
+    public async Task<AuthTokenResponse?> RegisterCustomerAsync(string firstName, string lastName, string phoneNumber, string email, string password, string? ipAddress, CancellationToken cancellationToken = default)
+    {
+        var normalizedPhoneNumber = phoneNumber.Trim();
+
+        var existingUser = await _userManager.FindByNameAsync(normalizedPhoneNumber);
+
+        if (existingUser is not null)
+            return null;
+
+        existingUser = await _userManager.FindByEmailAsync(normalizedPhoneNumber);
+
+        if (existingUser is not null)
+            return null;
+
+
+        var user = new ApplicationUser
+        {
+            Id = Guid.NewGuid(),
+            FirstName = firstName.Trim(),
+            LastName = lastName.Trim(),
+            UserName = normalizedPhoneNumber,
+            PhoneNumber = normalizedPhoneNumber,
+            Email = string.IsNullOrWhiteSpace(email)
+            ? null
+            : email.Trim(),
+            IsActive = true,
+            CreatedAt = DateTime.UtcNow
+        };
+
+        var createResult = await _userManager.CreateAsync(user, password);
+
+        if (!createResult.Succeeded)
+        {
+            var errors = string.Join("; ", createResult.Errors.Select(x => x.Description));
+
+            throw new InvalidOperationException($"Customer registration failed: {errors}");
+        }
+
+        var roleResult = await _userManager.AddToRoleAsync(user, RoleNames.Customer);
+
+        if (!roleResult.Succeeded)
+        {
+            await _userManager.DeleteAsync(user);
+
+            var errors = string.Join("; ", roleResult.Errors.Select(x => x.Description));
+
+            throw new InvalidOperationException($"Could not assign Customer role: {errors}");
+        }
+
+        return await LoginAsync(normalizedPhoneNumber, password, ipAddress, cancellationToken);
     }
 }
