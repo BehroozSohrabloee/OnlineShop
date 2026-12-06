@@ -3,7 +3,6 @@ using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using OnlineShop.Domain.Entities;
 using OnlineShop.Domain.Enums;
 using OnlineShop.Infrastructure.Identity.Entities;
-using System.Reflection.Emit;
 
 namespace OnlineShop.Infrastructure.Persistence.Configurations;
 
@@ -76,5 +75,9 @@ public class OrderConfiguration : IEntityTypeConfiguration<Order>
             .HasFilter("[IdempotencyKey] IS NOT NULL");
         builder.Property(x => x.PaymentExpiresAt)
             .IsRequired(false);
+
+        builder.Property(x => x.RowVersion)
+            .IsRowVersion()
+            .IsConcurrencyToken();
     }
 }

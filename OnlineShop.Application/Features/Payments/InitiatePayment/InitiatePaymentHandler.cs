@@ -16,18 +16,24 @@ public class InitiatePaymentHandler
     private readonly IPaymentGateway _paymentGateway;
     private readonly ICurrentUserService _currentUser;
 
-    public InitiatePaymentHandler(IApplicationDbContext context, IPaymentGateway paymentGateway, ICurrentUserService currentUser)
+    public InitiatePaymentHandler(
+        IApplicationDbContext context,
+        IPaymentGateway paymentGateway,
+        ICurrentUserService currentUser)
     {
         _context = context;
         _paymentGateway = paymentGateway;
         _currentUser = currentUser;
     }
 
-    public async Task<InitiatePaymentResponse> Handle(InitiatePaymentCommand request, CancellationToken cancellationToken)
+    public async Task<InitiatePaymentResponse> Handle(
+        InitiatePaymentCommand request,
+        CancellationToken cancellationToken)
     {
-        var userId = _currentUser.UserId ?? throw new UnauthorizedAccessException("کاربر احراز هویت نشده است.");
+        var userId = _currentUser.UserId
+            ?? throw new UnauthorizedAccessException(
+                "کاربر احراز هویت نشده است.");
 
-        // اعتبارسنجی تنظیمات پرداخت
         if (request.ExpirationMinutes <= 0)
         {
             throw new InvalidOperationException(
@@ -40,11 +46,9 @@ public class InitiatePaymentHandler
                 "Payment callback URL is not configured.");
         }
 
-        // دریافت سفارش
         var order = await _context.Orders
             .FirstOrDefaultAsync(
-                x => x.Id == request.OrderId &&
-             x.UserId == userId,
+                x => x.Id == request.OrderId && x.UserId == userId,
                 cancellationToken);
 
         if (order == null)
@@ -53,7 +57,6 @@ public class InitiatePaymentHandler
                 $"Order with ID '{request.OrderId}' was not found.");
         }
 
-        // بررسی وضعیت سفارش
         if (order.Status != OrderStatus.Pending &&
             order.Status != OrderStatus.AwaitingPayment)
         {
@@ -63,7 +66,6 @@ public class InitiatePaymentHandler
 
         var now = DateTime.UtcNow;
 
-        // جلوگیری از شروع مجدد پرداخت برای سفارش منقضی‌شده
         if (order.Status == OrderStatus.AwaitingPayment &&
             (order.PaymentExpiresAt == null ||
              order.PaymentExpiresAt <= now))
@@ -72,7 +74,7 @@ public class InitiatePaymentHandler
                 "The order payment session has expired.");
         }
 
-        // بررسی پرداخت فعال قبلی
+        // پرداخت Pending یا Processing قبلی هنوز تعیین تکلیف نشده است.
         var hasActivePayment = await _context.Payments
             .AnyAsync(
                 x => x.OrderId == order.Id &&
@@ -83,25 +85,25 @@ public class InitiatePaymentHandler
         if (hasActivePayment)
         {
             throw new ConflictException(
-                "An active payment already exists for this order.");
+                "An active payment already exists for this order. " +
+                "Its result must be determined before retrying.");
         }
 
-        // بررسی مبلغ سفارش
         if (order.PayableAmount <= 0)
         {
             throw new ConflictException(
                 "The order payable amount must be greater than zero.");
         }
 
-        // ایجاد رکورد پرداخت قبل از ارتباط با درگاه
-        // ارتباط خارجی نباید داخل Transaction دیتابیس باشد.
+        // ایجاد تلاش جدید پرداخت
         var payment = new Payment
         {
             Id = Guid.NewGuid(),
             OrderId = order.Id,
             Amount = order.PayableAmount,
             Status = PaymentStatus.Pending,
-            CreatedAt = now
+            CreatedAt = now,
+            ExpiresAt = now.AddMinutes(request.ExpirationMinutes)
         };
 
         _context.Payments.Add(payment);
@@ -112,7 +114,6 @@ public class InitiatePaymentHandler
 
         try
         {
-            // درخواست ایجاد تراکنش در درگاه
             gatewayResult = await _paymentGateway.RequestPaymentAsync(
                 new PaymentRequest
                 {
@@ -126,22 +127,13 @@ public class InitiatePaymentHandler
                 },
                 cancellationToken);
         }
-        catch (OperationCanceledException)
-        {
-            // ممکن است درخواست به درگاه رسیده باشد.
-            // بنابراین وضعیت Pending را حفظ می‌کنیم.
-            throw;
-        }
         catch
         {
-            // نتیجه درخواست به درگاه نامشخص است.
-            // ممکن است درگاه درخواست را پذیرفته باشد.
-            // پرداخت را Failed نمی‌کنیم تا امکان بررسی و تطبیق
-            // وضعیت آن با درگاه وجود داشته باشد.
+            // نتیجه درخواست خارجی نامشخص است.
+            // پرداخت Pending باقی می‌ماند تا تعیین تکلیف شود.
             throw;
         }
 
-        // درگاه صراحتاً درخواست را نپذیرفته است.
         if (!gatewayResult.IsSuccess)
         {
             payment.Status = PaymentStatus.Failed;
@@ -163,27 +155,28 @@ public class InitiatePaymentHandler
             };
         }
 
-        // پاسخ موفق درگاه باید اطلاعات لازم برای ادامه پرداخت را داشته باشد.
         if (string.IsNullOrWhiteSpace(gatewayResult.Authority) ||
             string.IsNullOrWhiteSpace(gatewayResult.PaymentUrl))
         {
-            // پاسخ ناقص است؛ چون وضعیت واقعی درخواست خارجی
-            // مشخص نیست، پرداخت را Pending نگه می‌داریم.
+            // پاسخ ناقص است؛ وضعیت Pending را حفظ می‌کنیم.
             throw new InvalidOperationException(
                 "Payment gateway returned an incomplete successful response.");
         }
 
-        // ثبت اطلاعات پرداخت
         now = DateTime.UtcNow;
 
         payment.Status = PaymentStatus.Processing;
         payment.Authority = gatewayResult.Authority;
 
-        // انتقال سفارش به وضعیت انتظار پرداخت
-        order.Status = OrderStatus.AwaitingPayment;
+        // مهلت کل سفارش فقط یک بار تعیین می‌شود.
+        if (order.Status == OrderStatus.Pending)
+        {
+            order.Status = OrderStatus.AwaitingPayment;
+            order.PaymentExpiresAt =
+                now.AddMinutes(request.ExpirationMinutes);
+        }
+
         order.UpdatedAt = now;
-        order.PaymentExpiresAt =
-            now.AddMinutes(request.ExpirationMinutes);
 
         await _context.SaveChangesAsync(cancellationToken);
 

@@ -9,23 +9,18 @@ using OnlineShop.Domain.Enums;
 
 namespace OnlineShop.Application.Features.Payments.VerifyPayment;
 
-public class VerifyPaymentHandler
-    : IRequestHandler<VerifyPaymentCommand, VerifyPaymentResponse>
+public class VerifyPaymentHandler    : IRequestHandler<VerifyPaymentCommand, VerifyPaymentResponse>
 {
     private readonly IApplicationDbContext _context;
     private readonly IPaymentGateway _paymentGateway;
 
-    public VerifyPaymentHandler(
-        IApplicationDbContext context,
-        IPaymentGateway paymentGateway)
+    public VerifyPaymentHandler(        IApplicationDbContext context,        IPaymentGateway paymentGateway)
     {
         _context = context;
         _paymentGateway = paymentGateway;
     }
 
-    public async Task<VerifyPaymentResponse> Handle(
-        VerifyPaymentCommand request,
-        CancellationToken cancellationToken)
+    public async Task<VerifyPaymentResponse> Handle(        VerifyPaymentCommand request,        CancellationToken cancellationToken)
     {
         // مرحله اول: پیدا کردن پرداخت با Authority
         var existingPayment = await _context.Payments
@@ -56,7 +51,7 @@ public class VerifyPaymentHandler
                 "Only processing payments can be verified.");
         }
 
-        var now = DateTime.UtcNow;
+        //var now = DateTime.UtcNow;
 
         // سفارش باید همچنان در انتظار پرداخت باشد.
         if (existingPayment.Order.Status != OrderStatus.AwaitingPayment)
@@ -66,12 +61,12 @@ public class VerifyPaymentHandler
         }
 
         // بررسی انقضای سفارش قبل از استعلام درگاه
-        if (existingPayment.Order.PaymentExpiresAt == null ||
-            existingPayment.Order.PaymentExpiresAt <= now)
-        {
-            throw new ConflictException(
-                "The payment session has expired.");
-        }
+        //if (existingPayment.Order.PaymentExpiresAt == null ||
+        //    existingPayment.Order.PaymentExpiresAt <= now)
+        //{
+        //    throw new ConflictException(
+        //        "The payment session has expired.");
+        //}
 
         // مرحله دوم: استعلام سمت سرور از درگاه
         // TransactionId ورودی Callback قابل اعتماد نیست.
@@ -80,7 +75,8 @@ public class VerifyPaymentHandler
             new PaymentVerificationRequest
             {
                 PaymentId = existingPayment.Id,
-                Authority = existingPayment.Authority!
+                Authority = existingPayment.Authority!,
+                ExpectedAmount = existingPayment.Amount
             },
             cancellationToken);
 
@@ -128,23 +124,27 @@ public class VerifyPaymentHandler
                     "The order is no longer awaiting payment.");
             }
 
-            now = DateTime.UtcNow;
+            //now = DateTime.UtcNow;
 
-            // بررسی مجدد انقضا؛ ممکن است هنگام استعلام درگاه
-            // زمان پرداخت تمام شده باشد.
-            if (payment.Order.PaymentExpiresAt == null ||
-                payment.Order.PaymentExpiresAt <= now)
-            {
-                throw new ConflictException(
-                    "The payment session has expired.");
-            }
+            //// بررسی مجدد انقضا؛ ممکن است هنگام استعلام درگاه
+            //// زمان پرداخت تمام شده باشد.
+            //if (payment.Order.PaymentExpiresAt == null ||
+            //    payment.Order.PaymentExpiresAt <= now)
+            //{
+            //    throw new ConflictException(
+            //        "The payment session has expired.");
+            //}
 
             // اگر درگاه پرداخت را ناموفق اعلام کند
-            if (!gatewayResult.IsSuccess)
+            // فقط در صورت اعلام قطعی شکست توسط درگاه، پرداخت Failed می‌شود.
+            if (gatewayResult.Status == PaymentVerificationStatus.Failed)
             {
+                //var now = DateTime.UtcNow;
                 payment.Status = PaymentStatus.Failed;
+
                 payment.FailureReason =
-                    gatewayResult.ErrorMessage ?? "Payment verification failed.";
+                    gatewayResult.ErrorMessage ??
+                    "Payment verification failed.";
 
                 await _context.SaveChangesAsync(cancellationToken);
 
@@ -156,11 +156,24 @@ public class VerifyPaymentHandler
                     payment.FailureReason);
             }
 
+            // اگر نتیجه هنوز مشخص نیست یا پرداخت در جریان است،
+            // وضعیت پرداخت را تغییر نمی‌دهیم.
+            if (gatewayResult.Status != PaymentVerificationStatus.Successful)
+            {
+                await transaction.CommitAsync(cancellationToken);
+
+                return MapToResponse(
+                    payment,
+                    false,
+                    gatewayResult.ErrorMessage ??
+                    "Payment result is not yet available.");
+            }
+
             // بررسی مبلغ تأییدشده توسط درگاه
             if (!gatewayResult.VerifiedAmount.HasValue ||
                 gatewayResult.VerifiedAmount.Value != payment.Amount)
             {
-                payment.Status = PaymentStatus.Failed;
+                // payment.Status = PaymentStatus.Failed;
                 payment.FailureReason =
                     "Verified payment amount does not match the expected amount.";
 
@@ -178,7 +191,7 @@ public class VerifyPaymentHandler
             if (string.IsNullOrWhiteSpace(gatewayResult.TransactionId) ||
                 string.IsNullOrWhiteSpace(gatewayResult.ReferenceId))
             {
-                payment.Status = PaymentStatus.Failed;
+                //payment.Status = PaymentStatus.Failed;
                 payment.FailureReason =
                     "Gateway verification response is incomplete.";
 
@@ -193,6 +206,7 @@ public class VerifyPaymentHandler
             }
 
             // ثبت نتیجه موفق پرداخت
+            var now = DateTime.UtcNow;
             payment.Status = PaymentStatus.Successful;
             payment.TransactionId = gatewayResult.TransactionId;
             payment.GatewayReferenceId = gatewayResult.ReferenceId;
@@ -211,9 +225,41 @@ public class VerifyPaymentHandler
                 true,
                 null);
         }
+        catch (DbUpdateConcurrencyException)
+        {
+            await transaction.RollbackAsync(CancellationToken.None);
+
+            // وضعیت واقعی پرداخت و سفارش را مجدداً از دیتابیس می‌خوانیم.
+            var currentPayment = await _context.Payments
+                .AsNoTracking()
+                .Include(x => x.Order)
+                .FirstOrDefaultAsync(
+                    x => x.Id == existingPayment.Id,
+                    cancellationToken);
+
+            if (currentPayment == null)
+            {
+                throw new NotFoundException(
+                    "Payment was not found.");
+            }
+
+            // ممکن است Callback دیگری پرداخت را با موفقیت ثبت کرده باشد.
+            if (currentPayment.Status == PaymentStatus.Successful)
+            {
+                return MapToResponse(
+                    currentPayment,
+                    true,
+                    null);
+            }
+
+            // وضعیت تغییر کرده، اما پرداخت هنوز موفق نشده است.
+            throw new ConflictException(
+                "Payment or order was modified by another process. " +
+                "Please retry payment verification.");
+        }
         catch
         {
-            await transaction.RollbackAsync(cancellationToken);
+            await transaction.RollbackAsync(CancellationToken.None);
             throw;
         }
     }

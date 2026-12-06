@@ -29,6 +29,10 @@ public class Payment
 
     public DateTime? PaidAt { get; set; }
 
+    public DateTime? ExpiresAt { get; set; }
+
     // Navigation Property
     public Order Order { get; set; } = null!;
+
+    public byte[] RowVersion { get; set; } = null!;
 }

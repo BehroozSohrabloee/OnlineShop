@@ -6,5 +6,7 @@ public interface IPaymentGateway
 {
     Task<PaymentRequestResult> RequestPaymentAsync(PaymentRequest request, CancellationToken cancellationToken = default);
 
+    Task<PaymentVerificationResult> GetPaymentStatusAsync(PaymentStatusRequest request, CancellationToken cancellationToken = default);
+
     Task<PaymentVerificationResult> VerifyPaymentAsync(PaymentVerificationRequest request, CancellationToken cancellationToken = default);
 }

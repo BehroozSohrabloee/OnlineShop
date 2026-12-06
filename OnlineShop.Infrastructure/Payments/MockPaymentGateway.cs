@@ -14,9 +14,7 @@ public class MockPaymentGateway : IPaymentGateway
     private static readonly ConcurrentDictionary<string, MockPaymentState>
         PaymentStates = new();
 
-    public Task<PaymentRequestResult> RequestPaymentAsync(
-        PaymentRequest request,
-        CancellationToken cancellationToken = default)
+    public Task<PaymentRequestResult> RequestPaymentAsync(        PaymentRequest request,        CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
 
@@ -44,9 +42,7 @@ public class MockPaymentGateway : IPaymentGateway
         });
     }
 
-    public void SetPaymentOutcome(
-        string authority,
-        bool isSuccessful)
+    public void SetPaymentOutcome(        string authority,        bool isSuccessful)
     {
         if (!PaymentStates.TryGetValue(authority, out var state))
         {
@@ -61,9 +57,7 @@ public class MockPaymentGateway : IPaymentGateway
         };
     }
 
-    public Task<PaymentVerificationResult> VerifyPaymentAsync(
-        PaymentVerificationRequest request,
-        CancellationToken cancellationToken = default)
+    public Task<PaymentVerificationResult> VerifyPaymentAsync(        PaymentVerificationRequest request,        CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
 
@@ -93,7 +87,72 @@ public class MockPaymentGateway : IPaymentGateway
         {
             return Task.FromResult(new PaymentVerificationResult
             {
+                Status = PaymentVerificationStatus.Pending,
+                ErrorCode = "PAYMENT_NOT_COMPLETED",
+                ErrorMessage = "Mock payment has not been completed."
+            });
+        }
+
+        if (state.IsSuccessful == false)
+        {
+            return Task.FromResult(new PaymentVerificationResult
+            {
                 Status = PaymentVerificationStatus.Failed,
+                ErrorCode = "PAYMENT_FAILED",
+                ErrorMessage = "Mock payment was unsuccessful."
+            });
+        }
+
+        return Task.FromResult(new PaymentVerificationResult
+        {
+            Status = PaymentVerificationStatus.Successful,
+            VerifiedAmount = state.Amount,
+            TransactionId = $"MOCK-TRX-{request.PaymentId:N}",
+            ReferenceId = $"MOCK-REF-{request.PaymentId:N}"
+        });
+    }
+
+    public Task<PaymentVerificationResult> GetPaymentStatusAsync(    PaymentStatusRequest request,    CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+
+        if (!PaymentStates.TryGetValue(
+                request.Authority,
+                out var state))
+        {
+            return Task.FromResult(new PaymentVerificationResult
+            {
+                Status = PaymentVerificationStatus.Unknown,
+                ErrorCode = "INVALID_AUTHORITY",
+                ErrorMessage = "Payment authority was not found."
+            });
+        }
+
+        if (request.Authority != $"MOCK-{request.PaymentId:N}")
+        {
+            return Task.FromResult(new PaymentVerificationResult
+            {
+                Status = PaymentVerificationStatus.Unknown,
+                ErrorCode = "INVALID_AUTHORITY",
+                ErrorMessage = "Payment authority is invalid."
+            });
+        }
+
+        if (state.Amount != request.ExpectedAmount)
+        {
+            return Task.FromResult(new PaymentVerificationResult
+            {
+                Status = PaymentVerificationStatus.Unknown,
+                ErrorCode = "AMOUNT_MISMATCH",
+                ErrorMessage = "Payment amount does not match."
+            });
+        }
+
+        if (state.IsSuccessful == null)
+        {
+            return Task.FromResult(new PaymentVerificationResult
+            {
+                Status = PaymentVerificationStatus.Pending,
                 ErrorCode = "PAYMENT_NOT_COMPLETED",
                 ErrorMessage = "Mock payment has not been completed."
             });

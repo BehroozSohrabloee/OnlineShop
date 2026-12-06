@@ -1,20 +1,29 @@
-﻿using MediatR;
+﻿
+using MediatR;
 using Microsoft.EntityFrameworkCore;
 using OnlineShop.Application.Common.Interfaces;
+using OnlineShop.Application.Common.Models.Payments;
 using OnlineShop.Domain.Enums;
 
 namespace OnlineShop.Application.Features.Orders.ExpireOrders;
 
-public class ExpireOrdersHandler : IRequestHandler<ExpireOrdersCommand, int>
+public class ExpireOrdersHandler
+    : IRequestHandler<ExpireOrdersCommand, int>
 {
     private readonly IApplicationDbContext _context;
+    private readonly IPaymentGateway _paymentGateway;
 
-    public ExpireOrdersHandler(IApplicationDbContext context)
+    public ExpireOrdersHandler(
+        IApplicationDbContext context,
+        IPaymentGateway paymentGateway)
     {
         _context = context;
+        _paymentGateway = paymentGateway;
     }
 
-    public async Task<int> Handle(ExpireOrdersCommand request, CancellationToken cancellationToken)
+    public async Task<int> Handle(
+        ExpireOrdersCommand request,
+        CancellationToken cancellationToken)
     {
         var now = DateTime.UtcNow;
 
@@ -31,20 +40,211 @@ public class ExpireOrdersHandler : IRequestHandler<ExpireOrdersCommand, int>
 
         foreach (var orderId in expiredOrderIds)
         {
+            // ابتدا پرداخت‌های فعال سفارش را دریافت می‌کنیم.
+            var activePayments = await _context.Payments
+                .AsNoTracking()
+                .Where(x =>
+                    x.OrderId == orderId &&
+                    (x.Status == PaymentStatus.Pending ||
+                     x.Status == PaymentStatus.Processing))
+                .ToListAsync(cancellationToken);
+
+            var paymentChecks =
+                new List<(Guid PaymentId, PaymentVerificationResult Result)>();
+
+            // استعلام وضعیت پرداخت‌ها خارج از Transaction دیتابیس
+            foreach (var payment in activePayments)
+            {
+                // بدون Authority امکان استعلام مطمئن وجود ندارد.
+                // بنابراین این پرداخت همچنان بلاتکلیف باقی می‌ماند.
+                if (string.IsNullOrWhiteSpace(payment.Authority))
+                {
+                    continue;
+                }
+
+                var statusResult =
+                    await _paymentGateway.GetPaymentStatusAsync(
+                        new PaymentStatusRequest
+                        {
+                            PaymentId = payment.Id,
+                            Authority = payment.Authority,
+                            ExpectedAmount = payment.Amount
+                        },
+                        cancellationToken);
+
+                // شکست قطعی پرداخت
+                if (statusResult.Status ==
+                    PaymentVerificationStatus.Failed)
+                {
+                    paymentChecks.Add((
+                        payment.Id,
+                        statusResult));
+
+                    continue;
+                }
+
+                // وضعیت نامشخص یا در انتظار:
+                // پرداخت را تغییر نمی‌دهیم.
+                if (statusResult.Status !=
+                    PaymentVerificationStatus.Successful)
+                {
+                    continue;
+                }
+
+                // استعلام موفق به معنی تأیید نهایی نیست.
+                // باید تراکنش را از طریق Verify نیز تأیید کنیم.
+                var verificationResult =
+                    await _paymentGateway.VerifyPaymentAsync(
+                        new PaymentVerificationRequest
+                        {
+                            PaymentId = payment.Id,
+                            Authority = payment.Authority,
+                            ExpectedAmount = payment.Amount
+                        },
+                        cancellationToken);
+
+                if (verificationResult.Status ==
+                    PaymentVerificationStatus.Failed)
+                {
+                    paymentChecks.Add((
+                        payment.Id,
+                        verificationResult));
+
+                    continue;
+                }
+
+                // اطلاعات ناقص یا مبلغ نامعتبر:
+                // پرداخت را بلاتکلیف نگه می‌داریم.
+                // چون ممکن است پول مشتری کسر شده باشد.
+                if (verificationResult.Status !=
+                        PaymentVerificationStatus.Successful ||
+                    verificationResult.VerifiedAmount != payment.Amount ||
+                    string.IsNullOrWhiteSpace(
+                        verificationResult.TransactionId) ||
+                    string.IsNullOrWhiteSpace(
+                        verificationResult.ReferenceId))
+                {
+                    continue;
+                }
+
+                paymentChecks.Add((
+                    payment.Id,
+                    verificationResult));
+            }
+
             await using var transaction =
                 await _context.Database.BeginTransactionAsync(
                     cancellationToken);
 
             try
             {
-                // ابتدا وضعیت سفارش را به‌صورت شرطی تغییر می‌دهیم.
-                // فقط یک پردازش می‌تواند این سفارش را منقضی کند.
+                var order = await _context.Orders
+                    .FirstOrDefaultAsync(
+                        x =>
+                            x.Id == orderId &&
+                            x.Status == OrderStatus.AwaitingPayment &&
+                            x.PaymentExpiresAt != null &&
+                            x.PaymentExpiresAt <= DateTime.UtcNow,
+                        cancellationToken);
+
+                if (order == null)
+                {
+                    await transaction.CommitAsync(cancellationToken);
+                    continue;
+                }
+
+                // دریافت مجدد پرداخت‌ها برای جلوگیری از
+                // استفاده از وضعیت قدیمی و تداخل با Callback
+                var payments = await _context.Payments
+                    .Where(x => x.OrderId == orderId)
+                    .ToListAsync(cancellationToken);
+
+                foreach (var check in paymentChecks)
+                {
+                    var payment = payments.FirstOrDefault(
+                        x => x.Id == check.PaymentId);
+
+                    if (payment == null)
+                    {
+                        continue;
+                    }
+
+                    // ممکن است Callback هم‌زمان پرداخت را نهایی کرده باشد.
+                    if (payment.Status != PaymentStatus.Pending &&
+                        payment.Status != PaymentStatus.Processing)
+                    {
+                        continue;
+                    }
+
+                    if (check.Result.Status ==
+                        PaymentVerificationStatus.Failed)
+                    {
+                        payment.Status = PaymentStatus.Failed;
+                        payment.FailureReason =
+                            check.Result.ErrorMessage ??
+                            "Payment verification failed.";
+
+                        continue;
+                    }
+
+                    if (check.Result.Status ==
+                        PaymentVerificationStatus.Successful)
+                    {
+                        payment.Status = PaymentStatus.Successful;
+                        payment.TransactionId =
+                            check.Result.TransactionId;
+                        payment.GatewayReferenceId =
+                            check.Result.ReferenceId;
+                        payment.PaidAt = DateTime.UtcNow;
+                        payment.FailureReason = null;
+                    }
+                }
+
+                // اگر یکی از پرداخت‌ها موفق شده باشد،
+                // سفارش باید Paid شود و موجودی نباید برگردد.
+                if (payments.Any(
+                    x => x.Status == PaymentStatus.Successful))
+                {
+                    order.Status = OrderStatus.Paid;
+                    order.UpdatedAt = DateTime.UtcNow;
+
+                    await _context.SaveChangesAsync(cancellationToken);
+                    await transaction.CommitAsync(cancellationToken);
+
+                    continue;
+                }
+
+                // اگر هنوز پرداخت فعال یا بلاتکلیفی وجود دارد،
+                // سفارش را لغو نمی‌کنیم.
+                var hasUnresolvedPayment = payments.Any(
+                    x =>
+                        x.Status == PaymentStatus.Pending ||
+                        x.Status == PaymentStatus.Processing);
+
+                if (hasUnresolvedPayment)
+                {
+                    await _context.SaveChangesAsync(cancellationToken);
+                    await transaction.CommitAsync(cancellationToken);
+
+                    continue;
+                }
+
+                // همه پرداخت‌ها تعیین تکلیف شده‌اند
+                // و هیچ پرداخت موفقی وجود ندارد.
+                var orderItems = await _context.OrderItems
+                    .AsNoTracking()
+                    .Where(x => x.OrderId == orderId)
+                    .ToListAsync(cancellationToken);
+
+                // لغو شرطی سفارش؛ فقط یک پردازش می‌تواند
+                // سفارش را لغو و موجودی را بازگرداند.
                 var affectedOrders = await _context.Orders
                     .Where(x =>
                         x.Id == orderId &&
                         x.Status == OrderStatus.AwaitingPayment &&
                         x.PaymentExpiresAt != null &&
-                        x.PaymentExpiresAt <= now)
+                        x.PaymentExpiresAt <= DateTime.UtcNow &&
+                        x.RowVersion == order.RowVersion)
                     .ExecuteUpdateAsync(
                         setters => setters
                             .SetProperty(
@@ -52,7 +252,7 @@ public class ExpireOrdersHandler : IRequestHandler<ExpireOrdersCommand, int>
                                 OrderStatus.Cancelled)
                             .SetProperty(
                                 x => x.UpdatedAt,
-                                now),
+                                DateTime.UtcNow),
                         cancellationToken);
 
                 if (affectedOrders == 0)
@@ -60,11 +260,6 @@ public class ExpireOrdersHandler : IRequestHandler<ExpireOrdersCommand, int>
                     await transaction.CommitAsync(cancellationToken);
                     continue;
                 }
-
-                var orderItems = await _context.OrderItems
-                    .AsNoTracking()
-                    .Where(x => x.OrderId == orderId)
-                    .ToListAsync(cancellationToken);
 
                 // بازگرداندن موجودی محصولات
                 foreach (var item in orderItems)
@@ -86,29 +281,22 @@ public class ExpireOrdersHandler : IRequestHandler<ExpireOrdersCommand, int>
                     }
                 }
 
-                // لغو پرداخت‌های هنوز فعال
-                await _context.Payments
-                    .Where(x =>
-                        x.OrderId == orderId &&
-                        (x.Status == PaymentStatus.Pending ||
-                         x.Status == PaymentStatus.Processing))
-                    .ExecuteUpdateAsync(
-                        setters => setters
-                            .SetProperty(
-                                x => x.Status,
-                                PaymentStatus.Cancelled)
-                            .SetProperty(
-                                x => x.FailureReason,
-                                "Payment expired."),
-                        cancellationToken);
-
+                await _context.SaveChangesAsync(cancellationToken);
                 await transaction.CommitAsync(cancellationToken);
 
                 expiredCount++;
             }
+            catch (DbUpdateConcurrencyException)
+            {
+                await transaction.RollbackAsync(CancellationToken.None);
+
+                // اطلاعات این سفارش ممکن است توسط Callback تغییر کرده باشد.
+                // پردازش بعدی BackgroundService وضعیت جدید را بررسی می‌کند.
+                throw;
+            }
             catch
             {
-                await transaction.RollbackAsync(cancellationToken);
+                await transaction.RollbackAsync(CancellationToken.None);
                 throw;
             }
         }

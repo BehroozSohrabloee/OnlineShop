@@ -43,4 +43,6 @@ public class Order
 
     // Navigation Properties
     public ICollection<OrderItem> Items { get; set; } = new List<OrderItem>();
+
+    public byte[] RowVersion { get; set; } = null!;
 }
