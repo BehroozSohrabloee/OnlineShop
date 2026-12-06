@@ -14,6 +14,7 @@ using OnlineShop.Infrastructure.Identity.Validators;
 using OnlineShop.Infrastructure.Payments;
 using OnlineShop.Infrastructure.Payments.Configuration;
 using OnlineShop.Infrastructure.Persistence.Context;
+using OnlineShop.Infrastructure.Services;
 using OnlineShop.Infrastructure.Storage;
 using System.Security.Claims;
 using ApplicationAuthenticationService = OnlineShop.Application.Common.Interfaces.IAuthenticationService;
@@ -150,6 +151,10 @@ public static class DependencyInjection
             });
 
         services.AddAuthorization();
+
+        ///CurrentUserService
+        services.AddHttpContextAccessor();
+        services.AddScoped<ICurrentUserService, CurrentUserService>();
 
 
         // Payment Gateway

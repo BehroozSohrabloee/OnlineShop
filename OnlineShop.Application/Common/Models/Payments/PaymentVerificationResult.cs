@@ -2,7 +2,9 @@
 
 public class PaymentVerificationResult
 {
-    public bool IsSuccess { get; set; }
+    public PaymentVerificationStatus Status { get; set; }        = PaymentVerificationStatus.Unknown;
+
+    public bool IsSuccess => Status == PaymentVerificationStatus.Successful;
 
     public string? TransactionId { get; set; }
 

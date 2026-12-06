@@ -40,6 +40,8 @@ public class OnlineShopDbContext : IdentityDbContext<ApplicationUser, IdentityRo
     public DbSet<Payment> Payments => Set<Payment>();
 
     public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
+    
+    public DbSet<CustomerAddress> CustomerAddresses => Set<CustomerAddress>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

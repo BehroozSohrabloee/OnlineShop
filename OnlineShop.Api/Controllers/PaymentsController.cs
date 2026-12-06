@@ -1,10 +1,11 @@
 ﻿
 using MediatR;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using OnlineShop.Application.Features.Payments.InitiatePayment;
-using OnlineShop.Application.Features.Payments.VerifyPayment;
 using OnlineShop.Application.Common.Interfaces;
 using OnlineShop.Application.Common.Models.Payments;
+using OnlineShop.Application.Features.Payments.InitiatePayment;
+using OnlineShop.Application.Features.Payments.VerifyPayment;
 using OnlineShop.Infrastructure.Payments;
 
 namespace OnlineShop.Api.Controllers;
@@ -28,6 +29,7 @@ public class PaymentsController : ControllerBase
     }
 
     [HttpPost("orders/{orderId:guid}/initiate")]
+    [Authorize]
     [ProducesResponseType(typeof(InitiatePaymentResponse), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]

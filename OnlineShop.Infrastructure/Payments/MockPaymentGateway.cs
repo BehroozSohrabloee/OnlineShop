@@ -73,7 +73,7 @@ public class MockPaymentGateway : IPaymentGateway
         {
             return Task.FromResult(new PaymentVerificationResult
             {
-                IsSuccess = false,
+                Status = PaymentVerificationStatus.Failed,
                 ErrorCode = "INVALID_AUTHORITY",
                 ErrorMessage = "Payment authority is invalid."
             });
@@ -83,7 +83,7 @@ public class MockPaymentGateway : IPaymentGateway
         {
             return Task.FromResult(new PaymentVerificationResult
             {
-                IsSuccess = false,
+                Status = PaymentVerificationStatus.Failed,
                 ErrorCode = "INVALID_AUTHORITY",
                 ErrorMessage = "Payment authority is invalid."
             });
@@ -93,7 +93,7 @@ public class MockPaymentGateway : IPaymentGateway
         {
             return Task.FromResult(new PaymentVerificationResult
             {
-                IsSuccess = false,
+                Status = PaymentVerificationStatus.Failed,
                 ErrorCode = "PAYMENT_NOT_COMPLETED",
                 ErrorMessage = "Mock payment has not been completed."
             });
@@ -103,7 +103,7 @@ public class MockPaymentGateway : IPaymentGateway
         {
             return Task.FromResult(new PaymentVerificationResult
             {
-                IsSuccess = false,
+                Status = PaymentVerificationStatus.Failed,
                 ErrorCode = "PAYMENT_FAILED",
                 ErrorMessage = "Mock payment was unsuccessful."
             });
@@ -111,7 +111,7 @@ public class MockPaymentGateway : IPaymentGateway
 
         return Task.FromResult(new PaymentVerificationResult
         {
-            IsSuccess = true,
+            Status = PaymentVerificationStatus.Successful,
             VerifiedAmount = state.Amount,
             TransactionId = $"MOCK-TRX-{request.PaymentId:N}",
             ReferenceId = $"MOCK-REF-{request.PaymentId:N}"

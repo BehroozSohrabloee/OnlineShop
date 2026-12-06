@@ -14,19 +14,19 @@ public class InitiatePaymentHandler
 {
     private readonly IApplicationDbContext _context;
     private readonly IPaymentGateway _paymentGateway;
+    private readonly ICurrentUserService _currentUser;
 
-    public InitiatePaymentHandler(
-        IApplicationDbContext context,
-        IPaymentGateway paymentGateway)
+    public InitiatePaymentHandler(IApplicationDbContext context, IPaymentGateway paymentGateway, ICurrentUserService currentUser)
     {
         _context = context;
         _paymentGateway = paymentGateway;
+        _currentUser = currentUser;
     }
 
-    public async Task<InitiatePaymentResponse> Handle(
-        InitiatePaymentCommand request,
-        CancellationToken cancellationToken)
+    public async Task<InitiatePaymentResponse> Handle(InitiatePaymentCommand request, CancellationToken cancellationToken)
     {
+        var userId = _currentUser.UserId ?? throw new UnauthorizedAccessException("کاربر احراز هویت نشده است.");
+
         // اعتبارسنجی تنظیمات پرداخت
         if (request.ExpirationMinutes <= 0)
         {
@@ -43,7 +43,8 @@ public class InitiatePaymentHandler
         // دریافت سفارش
         var order = await _context.Orders
             .FirstOrDefaultAsync(
-                x => x.Id == request.OrderId,
+                x => x.Id == request.OrderId &&
+             x.UserId == userId,
                 cancellationToken);
 
         if (order == null)

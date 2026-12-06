@@ -11,21 +11,26 @@ namespace OnlineShop.Application.Features.Orders.CreateOrder;
 public class CreateOrderHandler : IRequestHandler<CreateOrderCommand, CreateOrderResponse>
 {
     private readonly IApplicationDbContext _context;
+    private readonly ICurrentUserService _currentUser;
 
-    public CreateOrderHandler(IApplicationDbContext context)
+    public CreateOrderHandler(IApplicationDbContext context, ICurrentUserService currentUser)
     {
         _context = context;
+        _currentUser = currentUser;
     }
 
     public async Task<CreateOrderResponse> Handle(CreateOrderCommand request, CancellationToken cancellationToken)
     {
+        var userId = _currentUser.UserId ?? throw new UnauthorizedAccessException("کاربر احراز هویت نشده است.");
+
+
         // 1. Check whether an order already exists
         // for this idempotency key.
         var existingOrder = await _context.Orders
             .AsNoTracking()
             .Include(x => x.Items)
             .FirstOrDefaultAsync(
-                x => x.IdempotencyKey == request.IdempotencyKey,
+                x => x.IdempotencyKey == request.IdempotencyKey && x.UserId == userId,
                 cancellationToken);
 
         if (existingOrder != null)
@@ -70,6 +75,7 @@ public class CreateOrderHandler : IRequestHandler<CreateOrderCommand, CreateOrde
             var order = new Order
             {
                 Id = Guid.NewGuid(),
+                UserId = userId,
 
                 OrderNumber =
                     $"ORD-{now:yyyyMMdd}-{orderSuffix}",
@@ -243,7 +249,7 @@ public class CreateOrderHandler : IRequestHandler<CreateOrderCommand, CreateOrde
                 .AsNoTracking()
                 .Include(x => x.Items)
                 .FirstOrDefaultAsync(
-                    x => x.IdempotencyKey == request.IdempotencyKey,
+                    x => x.IdempotencyKey == request.IdempotencyKey && x.UserId == userId,
                     cancellationToken);
 
             if (concurrentOrder != null)
@@ -267,7 +273,6 @@ public class CreateOrderHandler : IRequestHandler<CreateOrderCommand, CreateOrde
     {
         return new CreateOrderResponse
         {
-            OrderId = order.Id,
             OrderNumber = order.OrderNumber,
             Status = order.Status,
 

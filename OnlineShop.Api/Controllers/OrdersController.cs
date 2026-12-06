@@ -1,5 +1,6 @@
 ﻿
 using MediatR;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using OnlineShop.Application.Features.Orders.CreateOrder;
 using OnlineShop.Application.Features.Orders.GetOrderById;
@@ -21,6 +22,7 @@ public class OrdersController : ControllerBase
 
     // POST: api/orders
     [HttpPost]
+    [Authorize]
     [ProducesResponseType(typeof(CreateOrderResponse), StatusCodes.Status201Created)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
