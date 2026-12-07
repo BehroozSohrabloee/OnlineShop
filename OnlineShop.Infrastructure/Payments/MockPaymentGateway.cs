@@ -11,10 +11,9 @@ public class MockPaymentGateway : IPaymentGateway
         bool? IsSuccessful = null
     );
 
-    private static readonly ConcurrentDictionary<string, MockPaymentState>
-        PaymentStates = new();
+    private static readonly ConcurrentDictionary<string, MockPaymentState> PaymentStates = new();
 
-    public Task<PaymentRequestResult> RequestPaymentAsync(        PaymentRequest request,        CancellationToken cancellationToken = default)
+    public Task<PaymentRequestResult> RequestPaymentAsync(PaymentRequest request, CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
 
@@ -42,7 +41,7 @@ public class MockPaymentGateway : IPaymentGateway
         });
     }
 
-    public void SetPaymentOutcome(        string authority,        bool isSuccessful)
+    public void SetPaymentOutcome(string authority, bool isSuccessful)
     {
         if (!PaymentStates.TryGetValue(authority, out var state))
         {
@@ -57,7 +56,7 @@ public class MockPaymentGateway : IPaymentGateway
         };
     }
 
-    public Task<PaymentVerificationResult> VerifyPaymentAsync(        PaymentVerificationRequest request,        CancellationToken cancellationToken = default)
+    public Task<PaymentVerificationResult> VerifyPaymentAsync(PaymentVerificationRequest request, CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
 
@@ -112,7 +111,7 @@ public class MockPaymentGateway : IPaymentGateway
         });
     }
 
-    public Task<PaymentVerificationResult> GetPaymentStatusAsync(    PaymentStatusRequest request,    CancellationToken cancellationToken = default)
+    public Task<PaymentVerificationResult> GetPaymentStatusAsync(PaymentStatusRequest request, CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
 
@@ -175,5 +174,10 @@ public class MockPaymentGateway : IPaymentGateway
             TransactionId = $"MOCK-TRX-{request.PaymentId:N}",
             ReferenceId = $"MOCK-REF-{request.PaymentId:N}"
         });
+    }
+
+    public string GetPaymentUrl(string authority)
+    {
+        return $"mock://payment/{authority}";
     }
 }

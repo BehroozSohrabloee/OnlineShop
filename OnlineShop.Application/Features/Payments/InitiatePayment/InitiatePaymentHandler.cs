@@ -9,26 +9,20 @@ using OnlineShop.Domain.Enums;
 
 namespace OnlineShop.Application.Features.Payments.InitiatePayment;
 
-public class InitiatePaymentHandler
-    : IRequestHandler<InitiatePaymentCommand, InitiatePaymentResponse>
+public class InitiatePaymentHandler : IRequestHandler<InitiatePaymentCommand, InitiatePaymentResponse>
 {
     private readonly IApplicationDbContext _context;
     private readonly IPaymentGateway _paymentGateway;
     private readonly ICurrentUserService _currentUser;
 
-    public InitiatePaymentHandler(
-        IApplicationDbContext context,
-        IPaymentGateway paymentGateway,
-        ICurrentUserService currentUser)
+    public InitiatePaymentHandler(IApplicationDbContext context, IPaymentGateway paymentGateway, ICurrentUserService currentUser)
     {
         _context = context;
         _paymentGateway = paymentGateway;
         _currentUser = currentUser;
     }
 
-    public async Task<InitiatePaymentResponse> Handle(
-        InitiatePaymentCommand request,
-        CancellationToken cancellationToken)
+    public async Task<InitiatePaymentResponse> Handle(InitiatePaymentCommand request, CancellationToken cancellationToken)
     {
         var userId = _currentUser.UserId
             ?? throw new UnauthorizedAccessException(
@@ -74,19 +68,37 @@ public class InitiatePaymentHandler
                 "The order payment session has expired.");
         }
 
-        // پرداخت Pending یا Processing قبلی هنوز تعیین تکلیف نشده است.
-        var hasActivePayment = await _context.Payments
-            .AnyAsync(
+        // بررسی پرداخت فعال قبلی
+        var activePayment = await _context.Payments
+            .FirstOrDefaultAsync(
                 x => x.OrderId == order.Id &&
                      (x.Status == PaymentStatus.Pending ||
                       x.Status == PaymentStatus.Processing),
                 cancellationToken);
 
-        if (hasActivePayment)
+        if (activePayment != null)
         {
+            // اگر پرداخت قبلی در حال پردازش است و Authority دارد،
+            // همان پرداخت را برای ادامه به کاربر برمی‌گردانیم.
+            if (activePayment.Status == PaymentStatus.Processing &&
+                !string.IsNullOrWhiteSpace(activePayment.Authority))
+            {
+                return new InitiatePaymentResponse
+                {
+                    PaymentId = activePayment.Id,
+                    OrderId = order.Id,
+                    OrderNumber = order.OrderNumber,
+                    Amount = activePayment.Amount,
+                    Status = activePayment.Status,
+                    IsSuccess = true,
+                    PaymentUrl = _paymentGateway.GetPaymentUrl(
+                        activePayment.Authority)
+                };
+            }
+
+            // پرداخت Pending یا پرداخت بدون Authority هنوز تعیین تکلیف نشده است.
             throw new ConflictException(
-                "An active payment already exists for this order. " +
-                "Its result must be determined before retrying.");
+                "An active payment is still being processed. Please try again later.");
         }
 
         if (order.PayableAmount <= 0)
@@ -108,7 +120,23 @@ public class InitiatePaymentHandler
 
         _context.Payments.Add(payment);
 
-        await _context.SaveChangesAsync(cancellationToken);
+        try
+        {
+            await _context.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateException ex)
+        {
+            _context.Payments.Remove(payment);
+
+            if (IsUniqueConstraintViolation(ex))
+            {
+                throw new ConflictException(
+                    "An active payment already exists for this order. " +
+                    "Its result must be determined before retrying.");
+            }
+
+            throw;
+        }
 
         PaymentRequestResult gatewayResult;
 
@@ -190,5 +218,15 @@ public class InitiatePaymentHandler
             IsSuccess = true,
             PaymentUrl = gatewayResult.PaymentUrl
         };
+    }
+
+    private static bool IsUniqueConstraintViolation(DbUpdateException exception)
+    {
+        if (exception.InnerException is Microsoft.Data.SqlClient.SqlException sqlException)
+        {
+            return sqlException.Number is 2601 or 2627;
+        }
+
+        return false;
     }
 }

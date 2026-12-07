@@ -40,8 +40,6 @@ public class PaymentConfiguration : IEntityTypeConfiguration<Payment>
         builder.Property(x => x.CreatedAt)
             .IsRequired();
 
-        builder.HasIndex(x => x.OrderId);
-
         builder.HasIndex(x => x.Authority);
 
         builder.HasIndex(x => x.TransactionId);
@@ -54,5 +52,9 @@ public class PaymentConfiguration : IEntityTypeConfiguration<Payment>
         builder.Property(x => x.RowVersion)
             .IsRowVersion()
             .IsConcurrencyToken();
+
+        builder.HasIndex(x => x.OrderId)
+           .IsUnique()
+           .HasFilter("[Status] IN (1, 2)");
     }
 }

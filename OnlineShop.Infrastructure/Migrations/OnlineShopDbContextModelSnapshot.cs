@@ -504,7 +504,9 @@ namespace OnlineShop.Infrastructure.Migrations
 
                     b.HasIndex("Authority");
 
-                    b.HasIndex("OrderId");
+                    b.HasIndex("OrderId")
+                        .IsUnique()
+                        .HasFilter("[Status] IN (1, 2)");
 
                     b.HasIndex("TransactionId");
 

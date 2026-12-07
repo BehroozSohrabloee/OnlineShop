@@ -4,6 +4,7 @@ using Microsoft.EntityFrameworkCore;
 using OnlineShop.Application.Common.Interfaces;
 using OnlineShop.Application.Common.Models.Payments;
 using OnlineShop.Domain.Enums;
+using Microsoft.Extensions.Logging;
 
 namespace OnlineShop.Application.Features.Orders.ExpireOrders;
 
@@ -12,18 +13,16 @@ public class ExpireOrdersHandler
 {
     private readonly IApplicationDbContext _context;
     private readonly IPaymentGateway _paymentGateway;
+    private readonly ILogger<ExpireOrdersHandler> _logger;
 
-    public ExpireOrdersHandler(
-        IApplicationDbContext context,
-        IPaymentGateway paymentGateway)
+    public ExpireOrdersHandler(IApplicationDbContext context, IPaymentGateway paymentGateway, ILogger<ExpireOrdersHandler> logger)
     {
         _context = context;
         _paymentGateway = paymentGateway;
+        _logger = logger;
     }
 
-    public async Task<int> Handle(
-        ExpireOrdersCommand request,
-        CancellationToken cancellationToken)
+    public async Task<int> Handle(ExpireOrdersCommand request, CancellationToken cancellationToken)
     {
         var now = DateTime.UtcNow;
 
@@ -55,81 +54,82 @@ public class ExpireOrdersHandler
             // استعلام وضعیت پرداخت‌ها خارج از Transaction دیتابیس
             foreach (var payment in activePayments)
             {
-                // بدون Authority امکان استعلام مطمئن وجود ندارد.
-                // بنابراین این پرداخت همچنان بلاتکلیف باقی می‌ماند.
                 if (string.IsNullOrWhiteSpace(payment.Authority))
                 {
+                    _logger.LogWarning(
+                        "Payment {PaymentId} has no authority. Reconciliation skipped.",
+                        payment.Id);
+
                     continue;
                 }
 
-                var statusResult =
-                    await _paymentGateway.GetPaymentStatusAsync(
-                        new PaymentStatusRequest
-                        {
-                            PaymentId = payment.Id,
-                            Authority = payment.Authority,
-                            ExpectedAmount = payment.Amount
-                        },
-                        cancellationToken);
-
-                // شکست قطعی پرداخت
-                if (statusResult.Status ==
-                    PaymentVerificationStatus.Failed)
+                try
                 {
-                    paymentChecks.Add((
-                        payment.Id,
-                        statusResult));
+                    var statusResult =
+                        await _paymentGateway.GetPaymentStatusAsync(
+                            new PaymentStatusRequest
+                            {
+                                PaymentId = payment.Id,
+                                Authority = payment.Authority,
+                                ExpectedAmount = payment.Amount
+                            },
+                            cancellationToken);
 
-                    continue;
+                    if (statusResult.Status == PaymentVerificationStatus.Failed)
+                    {
+                        paymentChecks.Add((payment.Id, statusResult));
+                        continue;
+                    }
+
+                    if (statusResult.Status != PaymentVerificationStatus.Successful)
+                    {
+                        continue;
+                    }
+
+                    var verificationResult =
+                        await _paymentGateway.VerifyPaymentAsync(
+                            new PaymentVerificationRequest
+                            {
+                                PaymentId = payment.Id,
+                                Authority = payment.Authority,
+                                ExpectedAmount = payment.Amount
+                            },
+                            cancellationToken);
+
+                    if (verificationResult.Status == PaymentVerificationStatus.Failed)
+                    {
+                        paymentChecks.Add((payment.Id, verificationResult));
+                        continue;
+                    }
+
+                    if (verificationResult.Status != PaymentVerificationStatus.Successful ||
+                        verificationResult.VerifiedAmount != payment.Amount ||
+                        string.IsNullOrWhiteSpace(verificationResult.TransactionId) ||
+                        string.IsNullOrWhiteSpace(verificationResult.ReferenceId))
+                    {
+                        _logger.LogWarning(
+                            "Payment {PaymentId} returned an incomplete or unresolved verification result.",
+                            payment.Id);
+
+                        continue;
+                    }
+
+                    paymentChecks.Add((payment.Id, verificationResult));
                 }
-
-                // وضعیت نامشخص یا در انتظار:
-                // پرداخت را تغییر نمی‌دهیم.
-                if (statusResult.Status !=
-                    PaymentVerificationStatus.Successful)
+                catch (OperationCanceledException) when (
+                    cancellationToken.IsCancellationRequested)
                 {
-                    continue;
+                    throw;
                 }
-
-                // استعلام موفق به معنی تأیید نهایی نیست.
-                // باید تراکنش را از طریق Verify نیز تأیید کنیم.
-                var verificationResult =
-                    await _paymentGateway.VerifyPaymentAsync(
-                        new PaymentVerificationRequest
-                        {
-                            PaymentId = payment.Id,
-                            Authority = payment.Authority,
-                            ExpectedAmount = payment.Amount
-                        },
-                        cancellationToken);
-
-                if (verificationResult.Status ==
-                    PaymentVerificationStatus.Failed)
+                catch (Exception ex)
                 {
-                    paymentChecks.Add((
-                        payment.Id,
-                        verificationResult));
+                    _logger.LogWarning(
+                        ex,
+                        "Gateway reconciliation failed for payment {PaymentId}. Payment remains unresolved.",
+                        payment.Id);
 
                     continue;
                 }
-
-                // اطلاعات ناقص یا مبلغ نامعتبر:
-                // پرداخت را بلاتکلیف نگه می‌داریم.
-                // چون ممکن است پول مشتری کسر شده باشد.
-                if (verificationResult.Status !=
-                        PaymentVerificationStatus.Successful ||
-                    verificationResult.VerifiedAmount != payment.Amount ||
-                    string.IsNullOrWhiteSpace(
-                        verificationResult.TransactionId) ||
-                    string.IsNullOrWhiteSpace(
-                        verificationResult.ReferenceId))
-                {
-                    continue;
-                }
-
-                paymentChecks.Add((
-                    payment.Id,
-                    verificationResult));
             }
 
             await using var transaction =

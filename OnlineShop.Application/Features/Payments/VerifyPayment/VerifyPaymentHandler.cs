@@ -9,18 +9,18 @@ using OnlineShop.Domain.Enums;
 
 namespace OnlineShop.Application.Features.Payments.VerifyPayment;
 
-public class VerifyPaymentHandler    : IRequestHandler<VerifyPaymentCommand, VerifyPaymentResponse>
+public class VerifyPaymentHandler : IRequestHandler<VerifyPaymentCommand, VerifyPaymentResponse>
 {
     private readonly IApplicationDbContext _context;
     private readonly IPaymentGateway _paymentGateway;
 
-    public VerifyPaymentHandler(        IApplicationDbContext context,        IPaymentGateway paymentGateway)
+    public VerifyPaymentHandler(IApplicationDbContext context, IPaymentGateway paymentGateway)
     {
         _context = context;
         _paymentGateway = paymentGateway;
     }
 
-    public async Task<VerifyPaymentResponse> Handle(        VerifyPaymentCommand request,        CancellationToken cancellationToken)
+    public async Task<VerifyPaymentResponse> Handle(VerifyPaymentCommand request, CancellationToken cancellationToken)
     {
         // مرحله اول: پیدا کردن پرداخت با Authority
         var existingPayment = await _context.Payments
@@ -264,10 +264,7 @@ public class VerifyPaymentHandler    : IRequestHandler<VerifyPaymentCommand, Ver
         }
     }
 
-    private static VerifyPaymentResponse MapToResponse(
-        Payment payment,
-        bool isSuccess,
-        string? errorMessage)
+    private static VerifyPaymentResponse MapToResponse(Payment payment, bool isSuccess, string? errorMessage)
     {
         return new VerifyPaymentResponse
         {
