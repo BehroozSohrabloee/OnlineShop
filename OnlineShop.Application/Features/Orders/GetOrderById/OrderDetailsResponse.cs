@@ -28,6 +28,8 @@ public class OrderDetailsResponse
 
     public decimal PayableAmount { get; set; }
 
+    public DateTime? PaymentExpiresAt { get; set; }
+
     // Order Status
     public OrderStatus Status { get; set; }
 

@@ -17,6 +17,8 @@ public class OrderListItemResponse
 
     public decimal DiscountAmount { get; set; }
 
+    public DateTime? PaymentExpiresAt { get; set; }
+
     public decimal ShippingCost { get; set; }
 
     public decimal PayableAmount { get; set; }

@@ -56,6 +56,7 @@ public class GetCustomerOrderByIdHandler : IRequestHandler<GetCustomerOrderByIdQ
 
             CreatedAt = order.CreatedAt,
             UpdatedAt = order.UpdatedAt,
+            PaymentExpiresAt = order.PaymentExpiresAt,
 
             Items = order.Items.Select(item =>
                 new OrderItemDetailsResponse

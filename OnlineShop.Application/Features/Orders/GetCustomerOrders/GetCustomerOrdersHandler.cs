@@ -51,7 +51,8 @@ public class GetCustomerOrdersHandler : IRequestHandler<GetCustomerOrdersQuery, 
                 PayableAmount = x.PayableAmount,
                 Status = x.Status,
                 ItemCount = x.Items.Count(),
-                CreatedAt = x.CreatedAt
+                CreatedAt = x.CreatedAt,
+                PaymentExpiresAt = x.PaymentExpiresAt
             })
             .ToListAsync(cancellationToken);
 

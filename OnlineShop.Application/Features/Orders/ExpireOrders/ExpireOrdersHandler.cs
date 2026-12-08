@@ -249,7 +249,7 @@ public class ExpireOrdersHandler
                         setters => setters
                             .SetProperty(
                                 x => x.Status,
-                                OrderStatus.Cancelled)
+                                OrderStatus.Expired)
                             .SetProperty(
                                 x => x.UpdatedAt,
                                 DateTime.UtcNow),
