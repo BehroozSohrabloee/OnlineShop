@@ -15,6 +15,8 @@ public sealed class CategoryProductDto
     public bool IsActive { get; set; }
 
     public bool IsFeatured { get; set; }
+    
+    public string? PrimaryImageUrl { get; set; }
 
     public DateTime CreatedAt { get; set; }
 

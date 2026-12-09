@@ -1,12 +1,16 @@
 ﻿
 using MediatR;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using OnlineShop.Application.Features.Carts.Commands.AddToCart;
 using OnlineShop.Application.Features.Carts.Commands.ClearCart;
 using OnlineShop.Application.Features.Carts.Commands.CreateCart;
+using OnlineShop.Application.Features.Carts.Commands.MergeGuestCart;
 using OnlineShop.Application.Features.Carts.Commands.RemoveCartItem;
 using OnlineShop.Application.Features.Carts.Commands.UpdateCartItem;
 using OnlineShop.Application.Features.Carts.Queries.GetCart;
+using Microsoft.AspNetCore.Authorization;
+using OnlineShop.Application.Features.Carts.Commands.MergeGuestCart;
 
 namespace OnlineShop.Api.Controllers;
 
@@ -132,8 +136,33 @@ public class CartController : ControllerBase
 
         return Ok(cart);
     }
+
+    // POST: api/cart/merge
+    [Authorize]
+    [HttpPost("merge")]
+    public async Task<IActionResult> MergeGuestCart([FromBody] MergeGuestCartRequest request, CancellationToken cancellationToken)
+    {
+        try
+        {
+            var result = await _sender.Send(
+                new MergeGuestCartCommand(request.GuestCartId),
+                cancellationToken);
+
+            return Ok(result);
+        }
+        catch (ArgumentException ex)
+        {
+            return BadRequest(new { message = ex.Message });
+        }
+        catch (InvalidOperationException ex)
+        {
+            return BadRequest(new { message = ex.Message });
+        }
+    }
 }
 
 public record AddCartItemRequest(Guid ProductVariantId, int Quantity);
 
 public record UpdateCartItemRequest(int Quantity);
+
+public record MergeGuestCartRequest(Guid GuestCartId);
