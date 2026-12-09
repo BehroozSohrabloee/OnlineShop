@@ -10,22 +10,38 @@ namespace OnlineShop.Application.Features.Carts.Commands.AddToCart;
 public class AddToCartCommandHandler : IRequestHandler<AddToCartCommand, CartDto?>
 {
     private readonly IApplicationDbContext _context;
+    private readonly ICurrentUserService _currentUser;
     private readonly ISender _sender;
 
-    public AddToCartCommandHandler(IApplicationDbContext context, ISender sender)
+    public AddToCartCommandHandler(
+        IApplicationDbContext context,
+        ICurrentUserService currentUser,
+        ISender sender)
     {
         _context = context;
+        _currentUser = currentUser;
         _sender = sender;
     }
 
-    public async Task<CartDto?> Handle(AddToCartCommand request, CancellationToken cancellationToken)
+    public async Task<CartDto?> Handle(
+        AddToCartCommand request,
+        CancellationToken cancellationToken)
     {
         if (request.Quantity <= 0)
             throw new ArgumentException("Quantity must be greater than zero.");
 
+        var isAuthenticated = _currentUser.IsAuthenticated;
+        var userId = _currentUser.UserId;
+
+        if (isAuthenticated && !userId.HasValue)
+            return null;
+
         var cart = await _context.Carts
             .FirstOrDefaultAsync(
-                x => x.Id == request.CartId,
+                x => x.Id == request.CartId &&
+                     (isAuthenticated
+                         ? x.UserId == userId
+                         : x.UserId == null),
                 cancellationToken);
 
         if (cart is null)
@@ -47,7 +63,11 @@ public class AddToCartCommandHandler : IRequestHandler<AddToCartCommand, CartDto
                      && x.ProductVariantId == request.ProductVariantId,
                 cancellationToken);
 
-        var newQuantity = (existingItem?.Quantity ?? 0) + request.Quantity;
+        var currentQuantity = existingItem is null
+            ? 0
+            : Math.Min(existingItem.Quantity, variant.StockQuantity);
+
+        var newQuantity = currentQuantity + request.Quantity;
 
         if (newQuantity > variant.StockQuantity)
             throw new InvalidOperationException(
