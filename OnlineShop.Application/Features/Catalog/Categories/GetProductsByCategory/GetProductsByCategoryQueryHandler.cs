@@ -95,10 +95,39 @@ public sealed class GetProductsByCategoryQueryHandler : IRequestHandler<GetProdu
                 IsActive = x.IsActive,
                 IsFeatured = x.IsFeatured,
                 CreatedAt = x.CreatedAt,
-                PrimaryImageUrl = x.Images
-    .Where(i => i.ProductVariantId == null && i.IsPrimary)
-    .Select(i => i.ImageUrl)
-    .FirstOrDefault(),
+                PrimaryImageUrl =
+    x.Images
+        .Where(i =>
+            i.ProductVariantId == null &&
+            i.IsPrimary)
+        .Select(i => i.ImageUrl)
+        .FirstOrDefault()
+
+    ?? x.Variants
+        .Where(v => v.IsDefault)
+        .SelectMany(v => v.Images)
+        .Where(i => i.IsPrimary)
+        .Select(i => i.ImageUrl)
+        .FirstOrDefault()
+
+    ?? x.Variants
+        .Where(v => v.IsDefault)
+        .SelectMany(v => v.Images)
+        .Select(i => i.ImageUrl)
+        .FirstOrDefault()
+
+    ?? x.Variants
+        .OrderByDescending(v => v.IsDefault)
+        .SelectMany(v => v.Images)
+        .Where(i => i.IsPrimary)
+        .Select(i => i.ImageUrl)
+        .FirstOrDefault()
+
+    ?? x.Variants
+        .OrderByDescending(v => v.IsDefault)
+        .SelectMany(v => v.Images)
+        .Select(i => i.ImageUrl)
+        .FirstOrDefault(),
 
                 Variants = x.Variants
                     .Where(v => v.IsActive)
