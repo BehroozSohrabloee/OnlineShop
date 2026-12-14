@@ -9,8 +9,6 @@ using OnlineShop.Application.Features.Carts.Commands.MergeGuestCart;
 using OnlineShop.Application.Features.Carts.Commands.RemoveCartItem;
 using OnlineShop.Application.Features.Carts.Commands.UpdateCartItem;
 using OnlineShop.Application.Features.Carts.Queries.GetCart;
-using Microsoft.AspNetCore.Authorization;
-using OnlineShop.Application.Features.Carts.Commands.MergeGuestCart;
 
 namespace OnlineShop.Api.Controllers;
 
