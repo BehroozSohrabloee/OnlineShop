@@ -113,14 +113,12 @@ public class MergeGuestCartCommandHandler
             int mergedCount = 0;
             int skippedCount = 0;
 
+
             // ادغام آیتم‌های سبد مهمان در سبد کاربر
             foreach (var guestItem in guestCart.Items)
             {
-                var variant = guestItem.ProductVariant;
-
-                // بررسی فعال بودن محصول و موجودی
-                if (!variant.IsActive ||
-                    variant.StockQuantity <= 0)
+                // جلوگیری از انتقال تعداد نامعتبر
+                if (guestItem.Quantity <= 0)
                 {
                     skippedCount++;
                     continue;
@@ -129,38 +127,24 @@ public class MergeGuestCartCommandHandler
                 // بررسی وجود تنوع محصول در سبد کاربر
                 var existingItem = userCart.Items
                     .FirstOrDefault(
-                        x => x.ProductVariantId ==
-                             guestItem.ProductVariantId);
+                        x => x.ProductVariantId == guestItem.ProductVariantId);
 
-                var currentQuantity =
-                    existingItem?.Quantity ?? 0;
+                var currentQuantity = existingItem?.Quantity ?? 0;
 
-                // محدود کردن تعداد به موجودی انبار
-                var finalQuantity = Math.Min(
-                    currentQuantity + guestItem.Quantity,
-                    variant.StockQuantity);
-
-                // اگر امکان افزایش تعداد وجود ندارد
-                if (finalQuantity <= currentQuantity)
-                {
-                    skippedCount++;
-                    continue;
-                }
+                // حفظ تعداد انتخاب‌شده، بدون محدودکردن به موجودی
+                var finalQuantity = currentQuantity + guestItem.Quantity;
 
                 if (existingItem != null)
                 {
-                    // به‌روزرسانی تعداد آیتم موجود
                     existingItem.Quantity = finalQuantity;
                 }
                 else
                 {
-                    // ثبت آیتم جدید به صورت صریح در DbSet
                     var newCartItem = new CartItem
                     {
                         Id = Guid.NewGuid(),
                         CartId = userCart.Id,
-                        ProductVariantId =
-                            guestItem.ProductVariantId,
+                        ProductVariantId = guestItem.ProductVariantId,
                         Quantity = finalQuantity,
                         AddedAt = DateTime.UtcNow
                     };
@@ -170,6 +154,7 @@ public class MergeGuestCartCommandHandler
 
                 mergedCount++;
             }
+
 
             // به‌روزرسانی زمان تغییر سبد کاربر
             userCart.UpdatedAt = DateTime.UtcNow;

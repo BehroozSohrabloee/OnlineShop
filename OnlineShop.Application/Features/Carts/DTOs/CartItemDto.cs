@@ -19,6 +19,8 @@ public class CartItemDto
 
     public int StockQuantity { get; set; }
 
+    public bool IsAvailable { get; set; }
+
     public decimal UnitPrice { get; set; }
 
     public decimal OriginalPrice { get; set; }

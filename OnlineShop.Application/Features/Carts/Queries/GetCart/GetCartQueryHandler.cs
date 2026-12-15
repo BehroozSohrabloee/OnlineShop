@@ -11,17 +11,13 @@ public class GetCartQueryHandler : IRequestHandler<GetCartQuery, CartDto?>
     private readonly IApplicationDbContext _context;
     private readonly ICurrentUserService _currentUser;
 
-    public GetCartQueryHandler(
-        IApplicationDbContext context,
-        ICurrentUserService currentUser)
+    public GetCartQueryHandler(IApplicationDbContext context, ICurrentUserService currentUser)
     {
         _context = context;
         _currentUser = currentUser;
     }
 
-    public async Task<CartDto?> Handle(
-        GetCartQuery request,
-        CancellationToken cancellationToken)
+    public async Task<CartDto?> Handle(GetCartQuery request, CancellationToken cancellationToken)
     {
         var isAuthenticated = _currentUser.IsAuthenticated;
         var userId = _currentUser.UserId;
@@ -41,10 +37,10 @@ public class GetCartQueryHandler : IRequestHandler<GetCartQuery, CartDto?>
                 Id = x.Id,
 
                 Items = x.Items
-                    .Where(item =>
-                        item.ProductVariant.IsActive &&
-                        item.ProductVariant.Product.IsActive &&
-                        item.ProductVariant.StockQuantity > 0)
+                    //.Where(item =>
+                    //    item.ProductVariant.IsActive &&
+                    //    item.ProductVariant.Product.IsActive &&
+                    //    item.ProductVariant.StockQuantity > 0)
                     .Select(item => new CartItemDto
                     {
                         Id = item.Id,
@@ -58,12 +54,15 @@ public class GetCartQueryHandler : IRequestHandler<GetCartQuery, CartDto?>
                             .Select(image => image.ImageUrl)
                             .FirstOrDefault(),
 
-                        Quantity = item.Quantity > item.ProductVariant.StockQuantity
-                            ? item.ProductVariant.StockQuantity
-                            : item.Quantity,
+                        Quantity = item.Quantity,
 
                         StockQuantity = item.ProductVariant.StockQuantity,
 
+                        IsAvailable =
+                               item.ProductVariant.IsActive &&
+                               item.ProductVariant.Product.IsActive &&
+                               item.ProductVariant.StockQuantity > 0,
+                   
                         OriginalPrice = item.ProductVariant.Price,
 
                         UnitPrice = item.ProductVariant.DiscountPrice

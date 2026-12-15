@@ -7,7 +7,8 @@ using OnlineShop.Application.Features.Carts.Queries.GetCart;
 
 namespace OnlineShop.Application.Features.Carts.Commands.UpdateCartItem;
 
-public class UpdateCartItemCommandHandler : IRequestHandler<UpdateCartItemCommand, CartDto?>
+public class UpdateCartItemCommandHandler
+    : IRequestHandler<UpdateCartItemCommand, CartDto?>
 {
     private readonly IApplicationDbContext _context;
     private readonly ICurrentUserService _currentUser;
@@ -28,7 +29,8 @@ public class UpdateCartItemCommandHandler : IRequestHandler<UpdateCartItemComman
         CancellationToken cancellationToken)
     {
         if (request.Quantity <= 0)
-            throw new ArgumentException("Quantity must be greater than zero.");
+            throw new ArgumentException(
+                "Quantity must be greater than zero.");
 
         var isAuthenticated = _currentUser.IsAuthenticated;
         var userId = _currentUser.UserId;
@@ -51,26 +53,40 @@ public class UpdateCartItemCommandHandler : IRequestHandler<UpdateCartItemComman
             .Include(x => x.ProductVariant)
                 .ThenInclude(x => x.Product)
             .FirstOrDefaultAsync(
-                x => x.Id == request.CartItemId
-                     && x.CartId == request.CartId,
+                x => x.Id == request.CartItemId &&
+                     x.CartId == request.CartId,
                 cancellationToken);
 
         if (item is null)
             return null;
 
-        if (!item.ProductVariant.IsActive ||
-            !item.ProductVariant.Product.IsActive ||
-            item.ProductVariant.StockQuantity <= 0)
+        var currentQuantity = item.Quantity;
+        var requestedQuantity = request.Quantity;
+
+        var isAvailable =
+            item.ProductVariant.IsActive &&
+            item.ProductVariant.Product.IsActive &&
+            item.ProductVariant.StockQuantity > 0;
+
+        // اگر تعداد درخواستی بیشتر از تعداد فعلی باشد،
+        // افزایش تعداد محسوب می‌شود.
+        if (requestedQuantity > currentQuantity)
         {
-            throw new InvalidOperationException(
-                "Product variant is not available.");
+            if (!isAvailable)
+            {
+                throw new InvalidOperationException(
+                    "Product variant is not available.");
+            }
+
+            if (requestedQuantity > item.ProductVariant.StockQuantity)
+            {
+                throw new InvalidOperationException(
+                    "Requested quantity exceeds available stock.");
+            }
         }
 
-        if (request.Quantity > item.ProductVariant.StockQuantity)
-            throw new InvalidOperationException(
-                "Requested quantity exceeds available stock.");
-
-        item.Quantity = request.Quantity;
+        // کاهش تعداد حتی برای کالای ناموجود مجاز است.
+        item.Quantity = requestedQuantity;
         cart.UpdatedAt = DateTime.UtcNow;
 
         await _context.SaveChangesAsync(cancellationToken);

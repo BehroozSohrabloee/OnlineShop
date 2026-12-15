@@ -7,7 +7,8 @@ using OnlineShop.Application.Features.Carts.Queries.GetCart;
 
 namespace OnlineShop.Application.Features.Carts.Commands.AddToCart;
 
-public class AddToCartCommandHandler : IRequestHandler<AddToCartCommand, CartDto?>
+public class AddToCartCommandHandler
+    : IRequestHandler<AddToCartCommand, CartDto?>
 {
     private readonly IApplicationDbContext _context;
     private readonly ICurrentUserService _currentUser;
@@ -28,7 +29,8 @@ public class AddToCartCommandHandler : IRequestHandler<AddToCartCommand, CartDto
         CancellationToken cancellationToken)
     {
         if (request.Quantity <= 0)
-            throw new ArgumentException("Quantity must be greater than zero.");
+            throw new ArgumentException(
+                "Quantity must be greater than zero.");
 
         var isAuthenticated = _currentUser.IsAuthenticated;
         var userId = _currentUser.UserId;
@@ -48,24 +50,28 @@ public class AddToCartCommandHandler : IRequestHandler<AddToCartCommand, CartDto
             return null;
 
         var variant = await _context.ProductVariants
+            .Include(x => x.Product)
             .FirstOrDefaultAsync(
-                x => x.Id == request.ProductVariantId
-                     && x.IsActive
-                     && x.Product.IsActive,
+                x => x.Id == request.ProductVariantId &&
+                     x.IsActive &&
+                     x.Product.IsActive,
                 cancellationToken);
 
         if (variant is null)
-            return null;
+            throw new InvalidOperationException(
+                "Product variant is not available.");
+
+        if (variant.StockQuantity <= 0)
+            throw new InvalidOperationException(
+                "Product is out of stock.");
 
         var existingItem = await _context.CartItems
             .FirstOrDefaultAsync(
-                x => x.CartId == request.CartId
-                     && x.ProductVariantId == request.ProductVariantId,
+                x => x.CartId == request.CartId &&
+                     x.ProductVariantId == request.ProductVariantId,
                 cancellationToken);
 
-        var currentQuantity = existingItem is null
-            ? 0
-            : Math.Min(existingItem.Quantity, variant.StockQuantity);
+        var currentQuantity = existingItem?.Quantity ?? 0;
 
         var newQuantity = currentQuantity + request.Quantity;
 

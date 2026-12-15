@@ -44,13 +44,14 @@ public class CreateOrderHandler : IRequestHandler<CreateOrderCommand, CreateOrde
         try
         {
             // 3. Get cart with items and product information
-            var cart = await _context.Carts
-                .Include(x => x.Items)
-                    .ThenInclude(x => x.ProductVariant)
-                        .ThenInclude(x => x.Product)
-                .FirstOrDefaultAsync(
-                    x => x.Id == request.CartId,
-                    cancellationToken);
+                     var cart = await _context.Carts
+             .Include(x => x.Items)
+                 .ThenInclude(x => x.ProductVariant)
+                     .ThenInclude(x => x.Product)
+             .FirstOrDefaultAsync(
+                 x => x.Id == request.CartId &&
+                      x.UserId == userId,
+                 cancellationToken);
 
             // 4. Validate cart
             if (cart == null)
@@ -153,15 +154,16 @@ public class CreateOrderHandler : IRequestHandler<CreateOrderCommand, CreateOrde
 
                 // 7. Atomically decrease stock
                 var affectedRows = await _context.ProductVariants
-                    .Where(x =>
-                        x.Id == variant.Id &&
-                        x.IsActive &&
-                        x.StockQuantity >= cartItem.Quantity)
-                    .ExecuteUpdateAsync(
-                        setters => setters.SetProperty(
-                            x => x.StockQuantity,
-                            x => x.StockQuantity - cartItem.Quantity),
-                        cancellationToken);
+                        .Where(x =>
+                            x.Id == variant.Id &&
+                            x.IsActive &&
+                            x.Product.IsActive &&
+                            x.StockQuantity >= cartItem.Quantity)
+                        .ExecuteUpdateAsync(
+                            setters => setters.SetProperty(
+                                x => x.StockQuantity,
+                                x => x.StockQuantity - cartItem.Quantity),
+                            cancellationToken);
 
                 if (affectedRows == 0)
                 {
@@ -273,6 +275,7 @@ public class CreateOrderHandler : IRequestHandler<CreateOrderCommand, CreateOrde
     {
         return new CreateOrderResponse
         {
+            OrderId = order.Id, 
             OrderNumber = order.OrderNumber,
             Status = order.Status,
 
